@@ -1,0 +1,20 @@
+=== nf_packet_ctrl ===
+
+   Number of wires:                 27
+   Number of wire bits:             35
+   Number of public wires:          14
+   Number of public wire bits:      22
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                 23
+     $_ANDNOT_                       1
+     $_AND_                          3
+     $_MUX_                          5
+     $_NOR_                          2
+     $_NOT_                          1
+     $_ORNOT_                        1
+     $_OR_                           4
+     $_SDFFE_PN0P_                   4
+     $_XNOR_                         1
+     $_XOR_                          1

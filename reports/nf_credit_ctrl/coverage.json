@@ -1,0 +1,707 @@
+{
+  "1": {
+    "accepted": 23241,
+    "credited": 22925,
+    "cycles": 150636,
+    "defensive": {
+      "excess_ignored": 65,
+      "inputs/1/0/1": 65,
+      "inputs/1/1/1": 65,
+      "max_balanced": 65,
+      "max_return/1": 130
+    },
+    "defensive_cycles": 130,
+    "depth": 1,
+    "flushed": 316,
+    "ignored": 65,
+    "legal": {
+      "accept/0/0": 112196,
+      "accept/1/0": 14685,
+      "accept/1/1": 23176,
+      "accept_return/00": 104021,
+      "accept_return/01": 22860,
+      "accept_return/10": 23176,
+      "count/0": 112196,
+      "count/1": 37861,
+      "exhaust": 23176,
+      "inputs/0/0/0": 13717,
+      "inputs/0/0/1": 3981,
+      "inputs/0/1/0": 75619,
+      "inputs/0/1/1": 18879,
+      "inputs/1/0/0": 14685,
+      "inputs/1/1/0": 23176,
+      "latency/1": 11386,
+      "latency/16": 925,
+      "latency/2": 2812,
+      "latency/4": 3064,
+      "latency/8": 4673,
+      "max_return/0": 37861,
+      "outstanding/0": 37861,
+      "outstanding/1": 112196,
+      "recover_blocked": 18879,
+      "reset/0": 316,
+      "reset/1": 133,
+      "reset_request/0": 23,
+      "reset_request/1": 426,
+      "restore": 22860,
+      "starved/1": 24948,
+      "starved/16": 13044,
+      "starved/2": 18141,
+      "starved/4": 23579,
+      "starved/8": 14786,
+      "transition/0/0": 89336,
+      "transition/0/1": 22860,
+      "transition/1/0": 23176,
+      "transition/1/1": 14685,
+      "zero_request/0": 17698,
+      "zero_request/1": 94498
+    },
+    "seed_steps": [
+      [
+        0,
+        5000
+      ],
+      [
+        1,
+        5000
+      ],
+      [
+        2,
+        5000
+      ],
+      [
+        3,
+        5000
+      ],
+      [
+        4,
+        5000
+      ],
+      [
+        5,
+        5000
+      ],
+      [
+        6,
+        5000
+      ],
+      [
+        7,
+        5000
+      ],
+      [
+        8,
+        5000
+      ],
+      [
+        9,
+        5000
+      ],
+      [
+        100,
+        100000
+      ]
+    ],
+    "code": {
+      "v_toggle": "7/7",
+      "v_line": "3/3",
+      "v_branch": "2/2"
+    }
+  },
+  "2": {
+    "accepted": 42174,
+    "credited": 41542,
+    "cycles": 150697,
+    "defensive": {
+      "excess_ignored": 65,
+      "inputs/2/0/1": 65,
+      "inputs/2/1/1": 65,
+      "max_balanced": 65,
+      "max_return/1": 130
+    },
+    "defensive_cycles": 130,
+    "depth": 2,
+    "flushed": 632,
+    "ignored": 65,
+    "legal": {
+      "accept/0/0": 86134,
+      "accept/1/0": 11559,
+      "accept/1/1": 37888,
+      "accept/2/0": 10310,
+      "accept/2/1": 4221,
+      "accept_return/00": 92139,
+      "accept_return/01": 15864,
+      "accept_return/10": 16496,
+      "accept_return/11": 25613,
+      "count/0": 86134,
+      "count/1": 49447,
+      "count/2": 14531,
+      "exhaust": 12275,
+      "inputs/0/0/0": 7920,
+      "inputs/0/0/1": 2632,
+      "inputs/0/1/0": 66180,
+      "inputs/0/1/1": 9402,
+      "inputs/1/0/0": 7729,
+      "inputs/1/0/1": 3830,
+      "inputs/1/1/0": 12275,
+      "inputs/1/1/1": 25613,
+      "inputs/2/0/0": 10310,
+      "inputs/2/1/0": 4221,
+      "latency/1": 20427,
+      "latency/16": 1922,
+      "latency/2": 4504,
+      "latency/4": 5153,
+      "latency/8": 9471,
+      "max_return/0": 14531,
+      "outstanding/0": 14531,
+      "outstanding/1": 49447,
+      "outstanding/2": 86134,
+      "recover_blocked": 9402,
+      "reset/0": 241,
+      "reset/1": 150,
+      "reset/2": 64,
+      "reset_request/0": 28,
+      "reset_request/1": 427,
+      "restore": 3830,
+      "starved/1": 13519,
+      "starved/16": 11486,
+      "starved/2": 17789,
+      "starved/4": 21929,
+      "starved/8": 10859,
+      "transition/0/0": 74100,
+      "transition/0/1": 12034,
+      "transition/1/0": 12275,
+      "transition/1/1": 33342,
+      "transition/1/2": 3830,
+      "transition/2/1": 4221,
+      "transition/2/2": 10310,
+      "zero_request/0": 10552,
+      "zero_request/1": 75582
+    },
+    "seed_steps": [
+      [
+        0,
+        5000
+      ],
+      [
+        1,
+        5000
+      ],
+      [
+        2,
+        5000
+      ],
+      [
+        3,
+        5000
+      ],
+      [
+        4,
+        5000
+      ],
+      [
+        5,
+        5000
+      ],
+      [
+        6,
+        5000
+      ],
+      [
+        7,
+        5000
+      ],
+      [
+        8,
+        5000
+      ],
+      [
+        9,
+        5000
+      ],
+      [
+        100,
+        100000
+      ]
+    ],
+    "code": {
+      "v_toggle": "8/8",
+      "v_line": "3/3",
+      "v_branch": "2/2"
+    }
+  },
+  "3": {
+    "accepted": 49629,
+    "credited": 48687,
+    "cycles": 150743,
+    "defensive": {
+      "excess_ignored": 65,
+      "inputs/3/0/1": 65,
+      "inputs/3/1/1": 65,
+      "max_balanced": 65,
+      "max_return/1": 130
+    },
+    "defensive_cycles": 130,
+    "depth": 3,
+    "flushed": 942,
+    "ignored": 65,
+    "legal": {
+      "accept/0/0": 75147,
+      "accept/1/0": 7000,
+      "accept/1/1": 31332,
+      "accept/2/0": 9289,
+      "accept/2/1": 14863,
+      "accept/3/0": 9152,
+      "accept/3/1": 3369,
+      "accept_return/00": 83612,
+      "accept_return/01": 16976,
+      "accept_return/10": 17918,
+      "accept_return/11": 31646,
+      "count/0": 75147,
+      "count/1": 38332,
+      "count/2": 24152,
+      "count/3": 12521,
+      "exhaust": 10704,
+      "inputs/0/0/0": 5521,
+      "inputs/0/0/1": 1477,
+      "inputs/0/1/0": 59133,
+      "inputs/0/1/1": 9016,
+      "inputs/1/0/0": 3480,
+      "inputs/1/0/1": 3520,
+      "inputs/1/1/0": 10704,
+      "inputs/1/1/1": 20628,
+      "inputs/2/0/0": 6326,
+      "inputs/2/0/1": 2963,
+      "inputs/2/1/0": 3845,
+      "inputs/2/1/1": 11018,
+      "inputs/3/0/0": 9152,
+      "inputs/3/1/0": 3369,
+      "latency/1": 10002,
+      "latency/16": 3010,
+      "latency/2": 15303,
+      "latency/4": 6282,
+      "latency/8": 14025,
+      "max_return/0": 12521,
+      "outstanding/0": 12521,
+      "outstanding/1": 24152,
+      "outstanding/2": 38332,
+      "outstanding/3": 75147,
+      "recover_blocked": 9016,
+      "reset/0": 211,
+      "reset/1": 114,
+      "reset/2": 81,
+      "reset/3": 55,
+      "reset_request/0": 33,
+      "reset_request/1": 428,
+      "restore": 2963,
+      "starved/1": 12304,
+      "starved/16": 10705,
+      "starved/2": 16871,
+      "starved/4": 18694,
+      "starved/8": 9575,
+      "transition/0/0": 64654,
+      "transition/0/1": 10493,
+      "transition/1/0": 10704,
+      "transition/1/1": 24108,
+      "transition/1/2": 3520,
+      "transition/2/1": 3845,
+      "transition/2/2": 17344,
+      "transition/2/3": 2963,
+      "transition/3/2": 3369,
+      "transition/3/3": 9152,
+      "zero_request/0": 6998,
+      "zero_request/1": 68149
+    },
+    "seed_steps": [
+      [
+        0,
+        5000
+      ],
+      [
+        1,
+        5000
+      ],
+      [
+        2,
+        5000
+      ],
+      [
+        3,
+        5000
+      ],
+      [
+        4,
+        5000
+      ],
+      [
+        5,
+        5000
+      ],
+      [
+        6,
+        5000
+      ],
+      [
+        7,
+        5000
+      ],
+      [
+        8,
+        5000
+      ],
+      [
+        9,
+        5000
+      ],
+      [
+        100,
+        100000
+      ]
+    ],
+    "code": {
+      "v_toggle": "8/8",
+      "v_line": "3/3",
+      "v_branch": "2/2"
+    }
+  },
+  "4": {
+    "accepted": 55755,
+    "credited": 54508,
+    "cycles": 150787,
+    "defensive": {
+      "excess_ignored": 65,
+      "inputs/4/0/1": 65,
+      "inputs/4/1/1": 65,
+      "max_balanced": 65,
+      "max_return/1": 130
+    },
+    "defensive_cycles": 130,
+    "depth": 4,
+    "flushed": 1247,
+    "ignored": 65,
+    "legal": {
+      "accept/0/0": 67751,
+      "accept/1/0": 3862,
+      "accept/1/1": 32653,
+      "accept/2/0": 5604,
+      "accept/2/1": 6145,
+      "accept/3/0": 8523,
+      "accept/3/1": 13726,
+      "accept/4/0": 8760,
+      "accept/4/1": 3166,
+      "accept_return/00": 76990,
+      "accept_return/01": 17510,
+      "accept_return/10": 18757,
+      "accept_return/11": 36933,
+      "count/0": 67751,
+      "count/1": 36515,
+      "count/2": 11749,
+      "count/3": 22249,
+      "count/4": 11926,
+      "exhaust": 9696,
+      "inputs/0/0/0": 4788,
+      "inputs/0/0/1": 913,
+      "inputs/0/1/0": 53452,
+      "inputs/0/1/1": 8598,
+      "inputs/1/0/0": 1507,
+      "inputs/1/0/1": 2355,
+      "inputs/1/1/0": 9696,
+      "inputs/1/1/1": 22957,
+      "inputs/2/0/0": 2712,
+      "inputs/2/0/1": 2892,
+      "inputs/2/1/0": 2656,
+      "inputs/2/1/1": 3489,
+      "inputs/3/0/0": 5771,
+      "inputs/3/0/1": 2752,
+      "inputs/3/1/0": 3239,
+      "inputs/3/1/1": 10487,
+      "inputs/4/0/0": 8760,
+      "inputs/4/1/0": 3166,
+      "latency/1": 9748,
+      "latency/16": 4175,
+      "latency/2": 15403,
+      "latency/4": 6771,
+      "latency/8": 18346,
+      "max_return/0": 11926,
+      "outstanding/0": 11926,
+      "outstanding/1": 22249,
+      "outstanding/2": 11749,
+      "outstanding/3": 36515,
+      "outstanding/4": 67751,
+      "recover_blocked": 8598,
+      "reset/0": 185,
+      "reset/1": 116,
+      "reset/2": 46,
+      "reset/3": 67,
+      "reset/4": 53,
+      "reset_request/0": 38,
+      "reset_request/1": 429,
+      "restore": 2752,
+      "starved/1": 11485,
+      "starved/16": 10002,
+      "starved/2": 16108,
+      "starved/4": 15822,
+      "starved/8": 8633,
+      "transition/0/0": 58240,
+      "transition/0/1": 9511,
+      "transition/1/0": 9696,
+      "transition/1/1": 24464,
+      "transition/1/2": 2355,
+      "transition/2/1": 2656,
+      "transition/2/2": 6201,
+      "transition/2/3": 2892,
+      "transition/3/2": 3239,
+      "transition/3/3": 16258,
+      "transition/3/4": 2752,
+      "transition/4/3": 3166,
+      "transition/4/4": 8760,
+      "zero_request/0": 5701,
+      "zero_request/1": 62050
+    },
+    "seed_steps": [
+      [
+        0,
+        5000
+      ],
+      [
+        1,
+        5000
+      ],
+      [
+        2,
+        5000
+      ],
+      [
+        3,
+        5000
+      ],
+      [
+        4,
+        5000
+      ],
+      [
+        5,
+        5000
+      ],
+      [
+        6,
+        5000
+      ],
+      [
+        7,
+        5000
+      ],
+      [
+        8,
+        5000
+      ],
+      [
+        9,
+        5000
+      ],
+      [
+        100,
+        100000
+      ]
+    ],
+    "code": {
+      "v_toggle": "9/9",
+      "v_line": "3/3",
+      "v_branch": "2/2"
+    }
+  },
+  "8": {
+    "accepted": 76076,
+    "credited": 73623,
+    "cycles": 150988,
+    "defensive": {
+      "excess_ignored": 65,
+      "inputs/8/0/1": 65,
+      "inputs/8/1/1": 65,
+      "max_balanced": 65,
+      "max_return/1": 130
+    },
+    "defensive_cycles": 130,
+    "depth": 8,
+    "flushed": 2453,
+    "ignored": 65,
+    "legal": {
+      "accept/0/0": 45815,
+      "accept/1/0": 2538,
+      "accept/1/1": 42676,
+      "accept/2/0": 1323,
+      "accept/2/1": 4431,
+      "accept/3/0": 939,
+      "accept/3/1": 2130,
+      "accept/4/0": 1080,
+      "accept/4/1": 2649,
+      "accept/5/0": 2229,
+      "accept/5/1": 3314,
+      "accept/6/0": 4689,
+      "accept/6/1": 4818,
+      "accept/7/0": 7680,
+      "accept/7/1": 13079,
+      "accept/8/0": 8063,
+      "accept/8/1": 2914,
+      "accept_return/00": 55451,
+      "accept_return/01": 18905,
+      "accept_return/10": 21358,
+      "accept_return/11": 54653,
+      "count/0": 45815,
+      "count/1": 45214,
+      "count/2": 5754,
+      "count/3": 3069,
+      "count/4": 3729,
+      "count/5": 5543,
+      "count/6": 9507,
+      "count/7": 20759,
+      "count/8": 10977,
+      "exhaust": 8402,
+      "inputs/0/0/0": 3334,
+      "inputs/0/0/1": 594,
+      "inputs/0/1/0": 34214,
+      "inputs/0/1/1": 7673,
+      "inputs/1/0/0": 866,
+      "inputs/1/0/1": 1672,
+      "inputs/1/1/0": 8402,
+      "inputs/1/1/1": 34274,
+      "inputs/2/0/0": 479,
+      "inputs/2/0/1": 844,
+      "inputs/2/1/0": 1927,
+      "inputs/2/1/1": 2504,
+      "inputs/3/0/0": 268,
+      "inputs/3/0/1": 671,
+      "inputs/3/1/0": 1127,
+      "inputs/3/1/1": 1003,
+      "inputs/4/0/0": 230,
+      "inputs/4/0/1": 850,
+      "inputs/4/1/0": 971,
+      "inputs/4/1/1": 1678,
+      "inputs/5/0/0": 624,
+      "inputs/5/0/1": 1605,
+      "inputs/5/1/0": 1168,
+      "inputs/5/1/1": 2146,
+      "inputs/6/0/0": 2170,
+      "inputs/6/0/1": 2519,
+      "inputs/6/1/0": 1950,
+      "inputs/6/1/1": 2868,
+      "inputs/7/0/0": 5203,
+      "inputs/7/0/1": 2477,
+      "inputs/7/1/0": 2899,
+      "inputs/7/1/1": 10180,
+      "inputs/8/0/0": 8063,
+      "inputs/8/1/0": 2914,
+      "latency/1": 9526,
+      "latency/16": 9277,
+      "latency/2": 6252,
+      "latency/4": 14770,
+      "latency/8": 33733,
+      "max_return/0": 10977,
+      "outstanding/0": 10977,
+      "outstanding/1": 20759,
+      "outstanding/2": 9507,
+      "outstanding/3": 5543,
+      "outstanding/4": 3729,
+      "outstanding/5": 3069,
+      "outstanding/6": 5754,
+      "outstanding/7": 45214,
+      "outstanding/8": 45815,
+      "recover_blocked": 7673,
+      "reset/0": 135,
+      "reset/1": 120,
+      "reset/2": 28,
+      "reset/3": 17,
+      "reset/4": 18,
+      "reset/5": 27,
+      "reset/6": 35,
+      "reset/7": 57,
+      "reset/8": 54,
+      "reset_request/0": 58,
+      "reset_request/1": 433,
+      "restore": 2477,
+      "starved/1": 9605,
+      "starved/16": 7931,
+      "starved/2": 9431,
+      "starved/4": 8258,
+      "starved/8": 6662,
+      "transition/0/0": 37548,
+      "transition/0/1": 8267,
+      "transition/1/0": 8402,
+      "transition/1/1": 35140,
+      "transition/1/2": 1672,
+      "transition/2/1": 1927,
+      "transition/2/2": 2983,
+      "transition/2/3": 844,
+      "transition/3/2": 1127,
+      "transition/3/3": 1271,
+      "transition/3/4": 671,
+      "transition/4/3": 971,
+      "transition/4/4": 1908,
+      "transition/4/5": 850,
+      "transition/5/4": 1168,
+      "transition/5/5": 2770,
+      "transition/5/6": 1605,
+      "transition/6/5": 1950,
+      "transition/6/6": 5038,
+      "transition/6/7": 2519,
+      "transition/7/6": 2899,
+      "transition/7/7": 15383,
+      "transition/7/8": 2477,
+      "transition/8/7": 2914,
+      "transition/8/8": 8063,
+      "zero_request/0": 3928,
+      "zero_request/1": 41887
+    },
+    "seed_steps": [
+      [
+        0,
+        5000
+      ],
+      [
+        1,
+        5000
+      ],
+      [
+        2,
+        5000
+      ],
+      [
+        3,
+        5000
+      ],
+      [
+        4,
+        5000
+      ],
+      [
+        5,
+        5000
+      ],
+      [
+        6,
+        5000
+      ],
+      [
+        7,
+        5000
+      ],
+      [
+        8,
+        5000
+      ],
+      [
+        9,
+        5000
+      ],
+      [
+        100,
+        100000
+      ]
+    ],
+    "code": {
+      "v_toggle": "10/10",
+      "v_line": "3/3",
+      "v_branch": "2/2"
+    }
+  }
+}

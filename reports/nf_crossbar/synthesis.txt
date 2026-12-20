@@ -1,0 +1,56 @@
+PASS width 1, 2 exact bit cones, 6 combinational cells
+FF=0 latches=0 memories=0
+
+6. Printing statistics.
+
+=== nf_crossbar ===
+
+   Number of wires:                 10
+   Number of wire bits:             12
+   Number of public wires:           6
+   Number of public wire bits:       8
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                  6
+     $_AND_                          4
+     $_OR_                           2
+
+
+PASS width 4, 8 exact bit cones, 24 combinational cells
+FF=0 latches=0 memories=0
+
+6. Printing statistics.
+
+=== nf_crossbar ===
+
+   Number of wires:                 22
+   Number of wire bits:             36
+   Number of public wires:           6
+   Number of public wire bits:      20
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                 24
+     $_AND_                         16
+     $_OR_                           8
+
+
+PASS width 8, 16 exact bit cones, 48 combinational cells
+FF=0 latches=0 memories=0
+
+6. Printing statistics.
+
+=== nf_crossbar ===
+
+   Number of wires:                 38
+   Number of wire bits:             68
+   Number of public wires:           6
+   Number of public wire bits:      36
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                 48
+     $_AND_                         32
+     $_OR_                          16
+

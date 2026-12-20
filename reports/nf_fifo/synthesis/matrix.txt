@@ -1,0 +1,51 @@
+w1 d1 PASS
+   Number of cells:                 10
+     $_DFFE_PP_                      1
+     $_SDFFE_PN0P_                   1
+w1 d2 PASS
+   Number of cells:                 25
+     $_DFFE_PP_                      2
+     $_SDFFE_PN0N_                   2
+     $_SDFFE_PN0P_                   2
+w1 d4 PASS
+   Number of cells:                 47
+     $_DFFE_PP_                      4
+     $_SDFFE_PN0P_                   7
+w1 d8 PASS
+   Number of cells:                 82
+     $_DFFE_PP_                      8
+     $_SDFFE_PN0P_                  10
+w4 d1 PASS
+   Number of cells:                 13
+     $_DFFE_PP_                      4
+     $_SDFFE_PN0P_                   1
+w4 d2 PASS
+   Number of cells:                 34
+     $_DFFE_PP_                      8
+     $_SDFFE_PN0N_                   2
+     $_SDFFE_PN0P_                   2
+w4 d4 PASS
+   Number of cells:                 68
+     $_DFFE_PP_                     16
+     $_SDFFE_PN0P_                   7
+w4 d8 PASS
+   Number of cells:                127
+     $_DFFE_PP_                     32
+     $_SDFFE_PN0P_                  10
+w8 d1 PASS
+   Number of cells:                 17
+     $_DFFE_PP_                      8
+     $_SDFFE_PN0P_                   1
+w8 d2 PASS
+   Number of cells:                 46
+     $_DFFE_PP_                     16
+     $_SDFFE_PN0N_                   2
+     $_SDFFE_PN0P_                   2
+w8 d4 PASS
+   Number of cells:                 96
+     $_DFFE_PP_                     32
+     $_SDFFE_PN0P_                   7
+w8 d8 PASS
+   Number of cells:                187
+     $_DFFE_PP_                     64
+     $_SDFFE_PN0P_                  10

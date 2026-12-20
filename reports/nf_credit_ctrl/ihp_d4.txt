@@ -1,0 +1,59 @@
+nf_credit_ctrl_d4
+Revision c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c
+Liberty .eda/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib
+LEF footprint 386.4672 um^2
+
+6. Printing statistics.
+
+=== nf_credit_ctrl ===
+
+   Number of wires:                 22
+   Number of wire bits:             26
+   Number of public wires:           7
+   Number of public wire bits:       9
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                 22
+     $_ANDNOT_                       8
+     $_NAND_                         1
+     $_NOT_                          3
+     $_ORNOT_                        1
+     $_OR_                           2
+     $_SDFFE_PN0P_                   2
+     $_SDFFE_PN1P_                   1
+     $_XNOR_                         1
+     $_XOR_                          3
+
+
+10. Printing statistics.
+
+=== nf_credit_ctrl ===
+
+   Number of wires:                 32
+   Number of wire bits:             34
+   Number of public wires:           7
+   Number of public wire bits:       9
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                 30
+     sg13g2_a21oi_1                  4
+     sg13g2_dfrbpq_1                 3
+     sg13g2_inv_1                    6
+     sg13g2_nand2_1                  2
+     sg13g2_nor2_1                   5
+     sg13g2_nor2b_1                  1
+     sg13g2_nor3_1                   1
+     sg13g2_nor4_1                   1
+     sg13g2_o21ai_1                  2
+     sg13g2_xnor2_1                  4
+     sg13g2_xor2_1                   1
+
+   Chip area for module '\nf_credit_ctrl': 386.467200
+
+
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbp_1' - skipping.
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbp_2' - skipping.
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbpq_1' - skipping.
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbpq_2' - skipping.

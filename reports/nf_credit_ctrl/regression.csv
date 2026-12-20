@@ -1,0 +1,6 @@
+status,depth,cycles,accepted,credited,flushed,defensive_cycles,ignored,legal_inputs,legal_bins,defensive_inputs,defensive_bins,v_line,v_branch,v_toggle
+PASS,1,150636,23241,22925,316,130,65,6,40,2,5,3/3,2/2,7/7
+PASS,2,150697,42174,41542,632,130,65,10,53,2,5,3/3,2/2,8/8
+PASS,3,150743,49629,48687,942,130,65,14,65,2,5,3/3,2/2,8/8
+PASS,4,150787,55755,54508,1247,130,65,18,77,2,5,3/3,2/2,9/9
+PASS,8,150988,76076,73623,2453,130,65,34,125,2,5,3/3,2/2,10/10

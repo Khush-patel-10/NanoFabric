@@ -1,0 +1,8 @@
+mutation,module,original,replacement,status,evidence
+routing,nf_packet_ctrl,is_header ? in_flit[3],is_header ? ~in_flit[3],detected,"AssertionError: (4, [None, 0], [0, None], [True, True])"
+early_unlock,nf_arbiter,else if (completion),else if (completion || (locked && transfer)),detected,"AssertionError: (13, [9, None], [0, None], [True, False])"
+fairness,nf_arbiter,rr_priority <= grant[0],rr_priority <= 1'b0,detected,"AssertionError: (35, [0, 0], [1, None], [True, True])"
+credit_underflow,nf_credit_ctrl,tx_accept && !credit_return,tx_req && !credit_return,detected,"AssertionError: ('credit', 23, [0, 2])"
+payload_count,nf_packet_ctrl,remaining - 1'b1,remaining - 3'd2,detected,"AssertionError: (14, [None, None], [0, None], [True, False])"
+fifo_corruption,nf_fifo,mem[wr_ptr] <= in_data,mem[wr_ptr] <= in_data ^ DATA_WIDTH'(1),detected,"AssertionError: (4, 0, [3], 0, 2)"
+duplicate_transfer,nanofabric_router,req[1] = request_valid &  dest,req[1] = request_valid,detected,"AssertionError: (4, [None, 0], [0, None], [True, True])"

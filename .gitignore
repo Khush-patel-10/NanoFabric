@@ -1,0 +1,22 @@
+/.eda/
+/build/
+__pycache__/
+
+# Credentials and local environment files
+/.aws/
+**/.aws/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.credentials
+
+# Local scratch and editor artifacts
+/tmp/
+/temp/
+*.tmp
+*.swp
+*~
+.DS_Store

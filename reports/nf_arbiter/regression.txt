@@ -1,0 +1,9 @@
+PASS   Cocotb standalone packet arbitration
+Length pairs 64/64, alternating fairness run 1000 packets
+Seeds 0-19 x 5000 cycles and 100 x 100000 cycles, plus directed traffic and drains
+bins = 163
+completed = 22620
+cycles = 205444
+fairness_checks = 21080
+transfers = 102840
+code_coverage = {'v_toggle': '17/17', 'v_line': '3/3', 'v_branch': '2/2'}

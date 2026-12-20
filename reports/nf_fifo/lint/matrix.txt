@@ -1,0 +1,12 @@
+w1 d1 PASS
+w1 d2 PASS
+w1 d4 PASS
+w1 d8 PASS
+w4 d1 PASS
+w4 d2 PASS
+w4 d4 PASS
+w4 d8 PASS
+w8 d1 PASS
+w8 d2 PASS
+w8 d4 PASS
+w8 d8 PASS

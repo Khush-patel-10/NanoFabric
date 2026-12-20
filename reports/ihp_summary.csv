@@ -1,0 +1,7 @@
+module,instances,ff,generic_comb,generic_total,mapped_comb,mapped_total,liberty_um2,lef_um2
+nf_fifo,2,12,22,34,36,48,1037.8368,1037.8368
+nf_packet_ctrl,2,4,19,23,25,29,422.7552,422.7552
+nf_arbiter,2,3,24,27,23,26,357.3612,357.4368
+nf_credit_ctrl,2,2,11,13,15,17,228.6144,228.6144
+nf_crossbar,1,0,24,24,16,16,130.3344,130.6368
+total,9,42,176,218,214,256,4223.4696,4223.9232

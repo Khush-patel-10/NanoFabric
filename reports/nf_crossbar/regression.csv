@@ -1,0 +1,4 @@
+width,status,vectors,exhaustive,random,legal,duplicate,multi_hot,transitions,source_dest_data,v_line,v_branch,v_toggle
+1,PASS,50704,64,50000,28,8,28,256,8,N/A,N/A,8/8
+4,PASS,55120,4096,50000,1792,512,1792,256,64,N/A,N/A,20/20
+8,PASS,1100112,1048576,50000,458752,131072,458752,256,1024,N/A,N/A,36/36
