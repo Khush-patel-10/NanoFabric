@@ -4,7 +4,7 @@ The submission targets tt_um_nanofabric_v2 at 50 MHz on one IHP SG13G2 tile. The
 
 Run `python3 scripts/v2/stage.py --check` from the repository root. The script expands the shared parameter header in two files, checks the defaults, lints and elaborates the seven listed sources, and compares the resulting overlay to the submission. Use `--publish` only to refresh those files after a reviewed RTL change. The tag v1.0-physical-baseline preserves V1. The V1-only sources still present in src are outside the V2 file list.
 
-The push trigger in .github/workflows/gds.yaml starts ttihp27a with LibreLane 3.0.17. The hosted flow resolves the PDK. Check its revision against the [local mapping](../reports/v2/phase7b/P6_resources_tt_um_nanofabric_v2.txt). Retain the precheck, gate-level test and viewer jobs.
+The push trigger in .github/workflows/gds.yaml starts ttihp27a with LibreLane 3.0.17. The hosted flow resolves the PDK. Check its revision against the [local mapping](../reports/v2/phase7c/P6_watchdog_tt_um_nanofabric_v2.txt). Retain the precheck, gate-level test and viewer jobs.
 
 ## Phase 7A clock tree experiment
 
@@ -15,6 +15,10 @@ The [OpenROAD spacing option](https://openroad.readthedocs.io/en/latest/main/ope
 ## Phase 7B checkpoint
 
 Run 52464488673 (7A, ad7ced1) reduced root fanout to four with no electrical violations. Retain 60 µm spacing and the 20 ns clock. The 7B map adds 974.26 µm². Scaling by the previous incremental physical-to-mapped ratio (782/654.66) suggests 1,164 µm² extra and 74.09% utilization. Using the whole 7A ratio (20,279.50/13,744.08) suggests 1,438 µm² and 75.04%. Neither scenario is a physical result or bound. Inspect the slow-corner uio_in[0] to uo_out[6] path in particular. The longest combinational chain in the local mapped netlists between those pins grew from 24 to 25 cells. Check extracted slack, clock fanout and routing before accepting this configuration.
+
+## Phase 7C checkpoint
+
+Production defaults enable dynamic capacity and four independent three-bit watchdogs. The wrapper maps at 16,978.78 µm² (+2,260.44 over 7B). Applying the two historical ratios above to cumulative growth since 7A gives 83.4% and 86.6% estimated utilization. No 7B or 7C placement is assumed. The 95% experimental ceiling is not a placement target. Check actual congestion, skew, hold repairs, clock fanout, GPIO setup and signoff before acceptance.
 
 ## Retrieve the run
 

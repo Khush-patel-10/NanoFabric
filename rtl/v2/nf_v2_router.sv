@@ -10,6 +10,9 @@ module nf_v2_router #(`NF_V2_PARAMS) (
     input logic [NUM_INPUTS-1:0] in_valid, in_vc,
     output logic [NUM_INPUTS-1:0] in_accept,
     input logic [NUM_OUTPUTS*NUM_VCS-1:0] returns,
+    input logic [$clog2(CREDIT_DEPTH+1)-1:0] capacity, new_capacity,
+    input logic load_capacity,
+    output wire [NUM_OUTPUTS*NUM_VCS-1:0] credit_wait,
     output logic [NUM_OUTPUTS-1:0] out_valid, out_vc,
     output logic [NUM_OUTPUTS*FLIT_WIDTH-1:0] out_data,
     output wire [13:0] pmu_events,
@@ -42,7 +45,7 @@ module nf_v2_router #(`NF_V2_PARAMS) (
     wire [V-1:0] double_owner;
     wire [NUM_INPUTS-1:0] double_grant;
     logic [N-1:0] urgent, congested, spare;
-    wire [N-1:0] last, credited;
+    wire [N-1:0] last, credited, requesting;
     wire [NUM_INPUTS-1:0] completed, vc0_sent, vc1_sent;
     logic [N*AGE_WIDTH-1:0] ages;
     wire adaptive = ENABLE_ADAPTIVE && cfg_mode == 2'b11;
@@ -68,7 +71,8 @@ module nf_v2_router #(`NF_V2_PARAMS) (
         // A nonzero peer context reserves its (destination, VC) even in a gap.
         wire reserved = active[PEER] && dest[PEER] == dest[q];
         assign credited[q] = dest[q] ? available[V+VC] : available[VC];
-        assign eligible[q] = run && valid[q] && !reserved && credited[q];
+        assign requesting[q] = valid[q] && !reserved;
+        assign eligible[q] = run && requesting[q] && credited[q];
         assign last[q] = active[q] ? remaining == LW'(1) : head[q][LW-1:0] == 0;
         assign congested[q] = adaptive && FIFO_DEPTH > 1 && full;
         assign spare[q] = adaptive && (dest[q] ? reserve_credit[V+VC] : reserve_credit[VC]);
@@ -204,7 +208,12 @@ module nf_v2_router #(`NF_V2_PARAMS) (
         for (genvar v=0; v<V; v++) begin : bank
             localparam int K = d*V+v;
             logic [CW-1:0] free_count;
-            assign outstanding[K] = free_count != CW'(CREDIT_DEPTH);
+            assign outstanding[K] = free_count != capacity;
+            // A competing header behind an existing reservation cannot
+            // start this timer. A missing owner payload cannot start it either.
+            assign credit_wait[K] = !available[K] &&
+                ((requesting[v] && dest[v] == DW'(d)) ||
+                 (requesting[V+v] && dest[V+v] == DW'(d)));
             wire give = run && returns[K] && outstanding[K];
             assign excess[K] = run && returns[K] && !outstanding[K];
             assign credit_low[2*K+:2] = 2'(free_count);
@@ -214,6 +223,7 @@ module nf_v2_router #(`NF_V2_PARAMS) (
             assign reserve_credit[K] = CREDIT_DEPTH > 1 && free_count > CW'(1);
             always_ff @(posedge clk) begin
                 if (!rst_n) free_count <= CW'(CREDIT_DEPTH);
+                else if (load_capacity) free_count <= new_capacity;
                 else if (debit[K] && !give) free_count <= free_count - 1'b1;
                 else if (give && !debit[K]) free_count <= free_count + 1'b1;
             end

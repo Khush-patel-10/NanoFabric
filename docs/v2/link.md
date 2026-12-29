@@ -24,7 +24,7 @@ Drive UIO[3:0] = 0 for every command. Sample reads on UO at the same rising edge
 | C0–DF | Commit the entire image on the next edge. Bits 4:2 set threshold 0–7 and 1:0 select RR, WRR, QoS or adaptive in order. |
 | 80 | Read active threshold and mode in bits 4:0. |
 | 81, 82 | Read packed weights low byte, high byte. Unused bits return zero. |
-| 90–9F, A0–AF | PMU and error access respectively. All unimplemented reads return zero. |
+| 90–9F, A0–A1 | PMU and error access respectively. All unimplemented reads return zero. |
 
 A successful commit clears partial budgets and ages. The new policy governs the next data edge. The primary cursor and packet state survive. Synchronous reset cancels pending writes and sets all active bits to zero (RR, effective weights one, threshold zero). In adaptive mode threshold zero promotes all eligible heads immediately. Writes have no acknowledgment. Read back active registers to confirm. For example, 42 50 CD applies weights 3,1,1,1 and WRR with threshold three. Reads 80 and 81 then yield 0D and 02.
 
@@ -62,16 +62,17 @@ Events can overlap. All counts wrap modulo 2^width. Each overflow flag stays hig
 
 ## Phase 7A error reporting
 
-With UIO[3:0] zero, A0 reads the pre-edge sticky status on UO and A1 clears it. A2–AF are unsupported. Synchronous reset clears all bits. On a clear edge each newly detected fault remains set. Reads also terminate incomplete writes, so a new fault may appear on the next read.
+With UIO[3:0] zero, A0 reads the pre-edge sticky status on UO and A1 clears it. A2–A7 are unsupported. Synchronous reset clears all bits. On a clear edge each newly detected fault remains set. Reads also terminate incomplete writes, so a new fault may appear on the next read.
 
 | Bit | Condition |
 |---|---|
 | 0 | A return targets a bank already full before this edge, including a concurrent send. The receiver can only return an earlier debit. |
 | 1 | Bad policy staging order or padding, premature commit, interrupted policy staging or missing PMU payload. Index zero is a legal restart. |
 | 2 | Unknown address, unavailable command or complete policy selecting a disabled mode |
-| 3 | VC1 offered or its credit strobed while disabled or absent, or VC change rejected while busy. |
+| 3 | VC1 offered or its credit strobed while disabled or absent, or a VC or capacity change rejected while busy. |
 | 4 | Two active peers reserve one bank or the two switch grants share a physical input or output |
-| 7:5 | Zero |
+| 5 | Any watchdog timed out (see 85) |
+| 7:6 | Zero |
 
 The PMU counts a faulty edge once even if several flags assert. A persistent condition counts on each observed edge. Repeated faults remain countable with sticky status already set. Enable and freeze apply, and PMU clear (94) wins over counting. A1 only clears status. Backpressure, ordinary ownership contention and empty credit pools are legal. Status never flushes packets or creates credits. Use coordinated reset for loss of synchronization. ENABLE_ERROR=0 removes status and makes event 7 zero.
 
@@ -93,6 +94,24 @@ Queue q = input × NUM_VCS + VC. Bank b = output × NUM_VCS + VC. For each valid
 To change VC count, stop starting packets, finish pending payloads, let both inputs drain, and return all freed slots. Coordinate with both endpoints. Poll B0 between normal edges until bit 3 is set. Send B8 or B9 and verify bit 0 before resuming. Repeated polling alone freezes progress. A change requires every FIFO empty, no active context and every downstream bank at capacity. A busy change leaves the active mode intact and sets A0 bit 3. Reasserting the current mode is harmless. No drain, retry or credit creation occurs in hardware.
 
 With VC1 disabled, its offers receive no acceptance and its return strobes are ignored. Either sets A0 bit 3. A valid VC0 operation on the same lane still takes effect. VC1 banks retain full credits. Switching the QoS map is safe mid-packet and affects the next QoS arbitration only. Equal priority uses the existing RR order. Stored weights, mode and threshold survive. Compare single and dual traffic with the same load and PMU windows after each confirmed transition.
+
+## Phase 7C credit controls
+
+Use UIO[3:0] = 0 as for all management commands. Read the settled value at the rising edge.
+
+| UI hex | P6 operation |
+|---|---|
+| 84 | Read watchdog threshold. Zero means disabled. |
+| 85 | Read sticky timeout mask, bit 2 × output + VC. |
+| 86 | Clear only watchdog timeouts and restart timing at the current setting. |
+| 87 | Read effective capacity per bank. |
+| 88 | Disable and clear watchdogs (reset default). |
+| 89–8F | Set threshold 1–7 and rearm all banks. |
+| A8 / A9 | Select one / two slots per bank. Reset selects two. |
+
+Each bank has its own countdown. A shared timer could combine alternating stalls or hide simultaneous ones. An unreserved buffered head targeting a zero-credit bank consumes one tick per data edge. A payload holding the reservation also qualifies. Ordinary contention, a blocked peer header and an empty owner do not qualify. Test credits before returns. The return edge still counts if blocked, and a subsequent eligible edge resets an unexpired countdown. Pauses hold timers. At the threshold the countdown saturates at zero, reporting once until 86, A1, threshold programming or reset. Recovery and capacity changes preserve latched timeouts. A0 bit 5 summarizes the mask. PMU event 7 counts one edge for any new timeout or protocol fault, even with simultaneous causes. No timeout changes routing, ownership or tokens.
+
+Use the B0 drain procedure before capacity writes. Stop both endpoints, finish packets and restore every credit. Agree on receiver capacity, issue the write, verify 87 and B2 and only then resume. Hardware cannot validate remote space. All banks reload together, including disabled VC1 banks. Changing the limit while busy leaves accounting intact and sets A0 bit 3. Reasserting the current value while busy is a no-op. AA–AF exceed P6 capacity and set the unsupported bit. General builds encode 1 through CREDIT_DEPTH as A8 plus capacity minus one. ENABLE_DYNAMIC_CREDIT and ENABLE_WATCHDOG independently remove their registers and commands. WATCHDOG_WIDTH supports 1–3 bits. Larger threshold codes than the compiled width allows are unsupported.
 
 ## Edge trace, dual VC with both depths one
 

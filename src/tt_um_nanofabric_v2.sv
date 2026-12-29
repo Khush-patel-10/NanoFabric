@@ -1,6 +1,8 @@
 module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH = 3, NUM_VCS = 2, FIFO_DEPTH = 1, CREDIT_DEPTH = 2, WEIGHT_WIDTH = 2, AGE_WIDTH = 3, parameter bit ENABLE_WRR = 1, ENABLE_QOS = 1, ENABLE_AGING = 1, ENABLE_ADAPTIVE = 1,
     parameter bit ENABLE_CONFIG = 1, ENABLE_PMU = 1, ENABLE_ERROR = 1,
     parameter bit ENABLE_RUNTIME_VC = 1, ENABLE_QOS_MAP = 1, ENABLE_DIAG = 1,
+    parameter bit ENABLE_WATCHDOG = 1, ENABLE_DYNAMIC_CREDIT = 1,
+    parameter int WATCHDOG_WIDTH = 3,
     parameter int CYCLE_CNT_WIDTH = 8, EVENT_CNT_WIDTH = 8, NUM_EVENT_CNTS = 2
 ) (
 `ifdef NF_V2_EVAL
@@ -17,14 +19,15 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
     wire pause = !(|uio_in[3:0]) && |ui_in[7:6];
     wire [7:0] data_out, read_data, pmu_data;
     wire [13:0] pmu_events;
-    wire [7:0] error_data;
+    wire [7:0] error_data, credit_data;
+    wire timeout_event;
     wire credit_fault, allocation_fault, malformed, unsupported, armed, error_event;
     wire [1:0] invalid_vc;
     wire payload = pause && ui_in[7:6] == 2'b11;
     if (ENABLE_PMU) begin : monitoring
         nf_v2_pmu #(.CYCLE_CNT_WIDTH(CYCLE_CNT_WIDTH), .EVENT_CNT_WIDTH(EVENT_CNT_WIDTH),
                     .NUM_EVENT_CNTS(NUM_EVENT_CNTS)) pmu (
-            .clk, .rst_n, .pause, .command(ui_in), .events({1'b0,error_event,pmu_events}),
+            .clk, .rst_n, .pause, .command(ui_in), .events({1'b0,error_event | timeout_event,pmu_events}),
             .armed, .read_data(pmu_data)
         );
     end else begin : no_monitoring
@@ -34,7 +37,7 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
     end
     // The masked crossbar produces zero whenever management suppresses grants.
     wire [7:0] resource_data;
-    assign uo_out = read_data | pmu_data | error_data | resource_data | data_out;
+    assign uo_out = read_data | pmu_data | error_data | resource_data | credit_data | data_out;
 `ifdef NF_V2_EVAL
     wire _unused_config = &{1'b0, ENABLE_CONFIG};
     assign read_data = '0;
@@ -76,7 +79,71 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
     wire [3:0] addr = ui_in[3:0];
     wire vc_write = resource && VC_CTRL && addr[3:1] == 3'b100;
     wire qos_write = resource && QOS_CTRL && addr[3:2] == 2'b11 && addr[1:0] != 3;
-    wire busy_reject = vc_write && (dual != addr[0]) && !quiescent;
+    localparam int CW = $clog2(CREDIT_DEPTH+1);
+    localparam int LW = CREDIT_DEPTH > 1 ? $clog2(CREDIT_DEPTH) : 1;
+    localparam int BANKS = NUM_OUTPUTS*NUM_VCS;
+    wire [BANKS-1:0] credit_wait, timeout;
+    wire [CW-1:0] capacity;
+    wire [3:0] requested = {1'b0,ui_in[2:0]} + 1'b1;
+    wire capacity_write = ENABLE_DYNAMIC_CREDIT && pause && ui_in[7:3] == 5'h15 &&
+                          requested <= 4'(CREDIT_DEPTH);
+    wire load_capacity = capacity_write && quiescent;
+    wire busy_reject = !quiescent && ((vc_write && dual != addr[0]) ||
+                       (capacity_write && capacity != CW'(requested)));
+    if (ENABLE_DYNAMIC_CREDIT && CREDIT_DEPTH > 1) begin : limit_control
+        logic [LW-1:0] limit_minus_one;
+        always_ff @(posedge clk) begin
+            if (!rst_n) limit_minus_one <= LW'(CREDIT_DEPTH-1);
+            else if (load_capacity) limit_minus_one <= ui_in[LW-1:0];
+        end
+        assign capacity = CW'(limit_minus_one) + 1'b1;
+    end else begin : fixed_limit
+        assign capacity = CW'(CREDIT_DEPTH);
+    end
+
+    wire [WATCHDOG_WIDTH-1:0] threshold;
+    wire watch_write = ENABLE_WATCHDOG && pause && ui_in[7:3] == 5'h11 &&
+                       (ui_in[2:0] >> WATCHDOG_WIDTH) == 0;
+    wire clear_errors = ENABLE_ERROR && pause && ui_in == 8'ha1;
+    wire watch_clear = ENABLE_WATCHDOG && pause && ui_in == 8'h86;
+    if (ENABLE_WATCHDOG) begin : watchdog
+        if (WATCHDOG_WIDTH < 1 || WATCHDOG_WIDTH > 3) begin : bad_width
+            initial $fatal(1, "Watchdog threshold must fit the three-bit command");
+        end
+        logic [WATCHDOG_WIDTH-1:0] setting;
+        wire rearm = !rst_n || watch_write || watch_clear || clear_errors;
+        wire [WATCHDOG_WIDTH-1:0] reload = !rst_n ? '0 :
+            watch_write ? ui_in[WATCHDOG_WIDTH-1:0] : setting;
+        always_ff @(posedge clk) begin
+            setting <= reload;
+        end
+        assign threshold = setting;
+        wire [BANKS-1:0] trip;
+        for (genvar k=0; k<BANKS; k++) begin : timer
+            // Zero saturates and stores the sticky timeout until rearmed.
+            logic [WATCHDOG_WIDTH-1:0] left;
+            wire advance = !pause && !rearm && (|left);
+            wire decrement = advance && credit_wait[k];
+            assign timeout[k] = (|setting) && !(|left);
+            assign trip[k] = decrement && left == WATCHDOG_WIDTH'(1);
+            always_ff @(posedge clk) begin
+                if (rearm || advance) left <= decrement ? left - 1'b1 : reload;
+            end
+        end
+        assign timeout_event = |trip;
+    end else begin : no_watchdog
+        assign threshold = '0;
+        assign timeout = '0;
+        assign timeout_event = 1'b0;
+    end
+    wire threshold_read = ENABLE_WATCHDOG && pause && ui_in == 8'h84;
+    wire timeout_read = ENABLE_WATCHDOG && pause && ui_in == 8'h85;
+    wire capacity_read = ENABLE_DYNAMIC_CREDIT && pause && ui_in == 8'h87;
+    wire credit_command = watch_write || watch_clear || threshold_read ||
+                          timeout_read || capacity_write || capacity_read;
+    assign credit_data = {8{rst_n}} & (({8{threshold_read}} & 8'(threshold)) |
+                                      ({8{timeout_read}} & 8'(timeout)) |
+                                      ({8{capacity_read}} & 8'(capacity)));
     if (VC_CTRL) begin : vc_control
         always_ff @(posedge clk) begin
             if (!rst_n) dual <= 1'b1;
@@ -96,7 +163,7 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
 
     // Parallel masks tap registered state. Consecutive reads pause every
     // transfer and return, so a host can sample a coherent group of bytes.
-    wire status_read = resource && (VC_CTRL || QOS_CTRL) && addr == 0;
+    wire status_read = resource && (VC_CTRL || QOS_CTRL || ENABLE_DYNAMIC_CREDIT) && addr == 0;
     wire fifo_read = resource && ENABLE_DIAG && addr == 1;
     wire credit_read = resource && ENABLE_DIAG && addr == 2;
     wire owner_read = resource && ENABLE_DIAG && addr == 3;
@@ -109,7 +176,8 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
         ({8{credit_read}} & 8'(credit_low)) |
         ({8{owner_read}}  & 8'(owner_mask)) |
         ({8{upper_read}}  & 8'(credit_high)));
-    wire _unused = &{1'b0, ena, uio_in[7:4], busy_reject, resource_ok};
+    wire _unused = &{1'b0, ena, uio_in[7:4], busy_reject, resource_ok, credit_command,
+                     credit_wait, clear_errors, timeout_event};
     wire [1:0] in_valid, in_vc, out_vc;
     wire [5:0] in_data, out_data;
     wire [2*NUM_VCS-1:0] returns;
@@ -129,21 +197,20 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
         assign data_out[4*i+:4] = {out_vc[i], out_data[3*i+:3]};
     end
     if (ENABLE_ERROR) begin : errors
-        wire clear = pause && ui_in == 8'ha1;
         wire bad_read = pause && ui_in[7:6] == 2'b10 &&
                         !((ENABLE_CONFIG && ui_in <= 8'h82) ||
                           (ENABLE_PMU && ui_in[5:4] == 1 &&
                            ui_in[3:0] <= (NUM_EVENT_CNTS == 2 ? 4'he : 4'hb)) ||
-                          ui_in[5:1] == 5'h10 || resource_ok);
+                          ui_in[5:1] == 5'h10 || resource_ok || credit_command);
         wire [4:0] faults = {allocation_fault, busy_reject || (|invalid_vc), unsupported || bad_read,
                              malformed || (armed && !payload), credit_fault};
         logic [4:0] sticky;
         always_ff @(posedge clk) begin
             if (!rst_n) sticky <= '0;
-            else sticky <= (clear ? 5'b0 : sticky) | faults;
+            else sticky <= (clear_errors ? 5'b0 : sticky) | faults;
         end
         assign error_event = |faults;
-        assign error_data = rst_n && pause && ui_in == 8'ha0 ? {3'b0,sticky} : '0;
+        assign error_data = rst_n && pause && ui_in == 8'ha0 ? {2'b0,|timeout,sticky} : '0;
     end else begin : no_errors
         wire _unused_errors = &{1'b0,credit_fault,allocation_fault,invalid_vc,
                                 malformed,unsupported,payload,armed};
@@ -160,6 +227,7 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
         .cfg_mode, .cfg_high, .cfg_weights, .cfg_threshold, .cfg_restart,
         .clk, .rst_n, .pause, .in_data, .in_valid, .in_vc,
         .in_accept(uio_out[5:4]), .returns, .out_valid(uio_out[7:6]),
+        .capacity, .new_capacity(CW'(requested)), .load_capacity, .credit_wait,
         .out_vc, .out_data, .pmu_events, .credit_fault, .allocation_fault,
         .quiescent, .occupied, .credit_low, .credit_high, .owner_mask
     );

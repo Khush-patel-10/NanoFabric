@@ -16,6 +16,7 @@ async def arbitration(dut):
     runtime = os.getenv('RUNTIME')=='1'
     errors = os.getenv('NF_ERROR')=='1'
     resources = os.getenv('NF_RES')=='on'
+    credits = os.getenv('NF_CREDIT')=='on'
     if runtime:
         from config_link import ConfigLink
         link = ConfigLink(dut)
@@ -42,11 +43,16 @@ async def arbitration(dut):
         from pmu_cases import Monitor
         wide = os.environ['PMU']=='wide'
         pmu = Monitor(link,(17,18,18) if wide else (8,8,8))
+    if credits:
+        from credit_cases import CreditChecks
+        credit = CreditChecks(link,lambda: m,s,pmu)
 
     async def tick(a=None,b=None,*,delay=1,reset=False,pause=False,config=None,inject=()):
         nonlocal cycle,raw,weights,m
         words = (a,b)
         if reset:
+            if credits:
+                credit.reset()
             if pmu:
                 pmu.reset()
             if m.owner or m.used:
@@ -121,6 +127,8 @@ async def arbitration(dut):
         assert actual_wins==wins, ('arbitration',ctx,actual_wins)
         assert int(core.pop.value)==sum(1<<(2*i+v) for i,v in wins), ('pop',ctx)
         if not (pause or reset):
+            if credits:
+                credit.observe(heads)
             if runtime and ret and arrivals and wins:
                 s.hits['concurrent_return'] += 1
             s.sample(raw,m,plan)
@@ -162,6 +170,8 @@ async def arbitration(dut):
             from resource_cases import Resources
             controls = Resources(link,lambda: m,s)
             bench.update(await controls.directed(tick))
+            if credits:
+                bench.update(await credit.directed(tick,controls))
         if depth>1:
             # Isolate the deeper-only occupancy decision.
             with open('functional.json','w') as f:
@@ -295,6 +305,9 @@ async def arbitration(dut):
         await tick(reset=True)
         if adaptive:
             await tick(config=(3,unit,seed%max_age))
+        if credits:
+            await credit.capacity(1 if seed==11 else 2)
+            await credit.arm(3 if seed==11 else 7)
         if pmu:
             await pmu.select(0,1)
             await pmu.run()
@@ -311,7 +324,10 @@ async def arbitration(dut):
                     await controls.snapshot()
                     await controls.qos({50:0,100:None,150:1}[_])
                 if errors:
-                    await link.edge(0xa0)
+                    if credits:
+                        await credit.check()
+                    else:
+                        await link.edge(0xa0)
                 await pmu.select(*{50:(2,3),100:(4,5),150:(6,0)}[_])
             cfg = None
             if rng.random()<0.11:
@@ -344,10 +360,15 @@ async def arbitration(dut):
             if resources:
                 await controls.snapshot()
             if errors:
-                await link.edge(0xa0)
+                if credits:
+                    await credit.check()
+                else:
+                    await link.edge(0xa0)
     if pmu:
         if resources:
             bench['diagnostic_snapshots'] = controls.reads
+        if credits:
+            bench['watchdog_checks'] = credit.checks
         bench.update(pmu_checks=pmu.checks,event_deltas=[sorted(v) for v in pmu.seen])
         assert all(pmu.seen[k]==set(range(n+1)) for k,n in enumerate((2,2,1,1,1,2,2,int(errors)))), pmu.seen
     if adaptive:

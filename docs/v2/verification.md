@@ -14,6 +14,8 @@ Phase 7A uses `python3 scripts/v2/phase7a.py` ([P6](../../reports/v2/phase7a/P6.
 
 Phase 7B uses `python3 scripts/v2/phase7b.py` ([P6](../../reports/v2/phase7b/P6.json)), `--off` ([all three options disabled](../../reports/v2/phase7b/disabled.json)) and `--synth` ([production map](../../reports/v2/phase7b/P6_resources_tt_um_nanofabric_v2.txt)). Seeds 11 and 29 run with live remapping. The model compares GPIO bytes against source queues, token pools and reservations on 32 snapshots. Directed cases isolate each busy condition and exercise both grant stages. The fixed build checks rejected commands and the original VC1-high policy.
 
+Phase 7C uses `python3 scripts/v2/phase7c.py` ([P6](../../reports/v2/phase7c/P6.json)), `--off` ([both features removed](../../reports/v2/phase7c/disabled.json)) and `--synth` ([mapping](../../reports/v2/phase7c/P6_watchdog_tt_um_nanofabric_v2.txt)). An elapsed-time oracle checks independent saturating countdowns. Receiver token pools resize only when drained. Seeds 11 and 29 use capacities one and two, with thresholds three and seven. Directed tests exercise early recovery, simultaneous timeouts, sticky saturation, rearming, ordinary contention, owner gaps and unsafe updates.
+
 The sections below record the original multi-phase plan.
 
 ## Reuse boundaries
