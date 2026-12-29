@@ -1,0 +1,340 @@
+{
+  "arb": "A4",
+  "width": 2,
+  "wrr": 1,
+  "qos": 1,
+  "cycles": 21327,
+  "directed": 17649,
+  "random": {
+    "11": 916,
+    "29": 881,
+    "47": 969,
+    "83": 912
+  },
+  "accepted": 24486,
+  "delivered": 24401,
+  "flushed": 85,
+  "packets": 22712,
+  "bench": {
+    "equal/0/0": [
+      128,
+      128
+    ],
+    "dual/0/0/0": 256,
+    "dual/0/0/1": 256,
+    "equal/0/1": [
+      128,
+      128
+    ],
+    "dual/0/1/0": 256,
+    "dual/0/1/1": 256,
+    "mixed/0": [
+      512,
+      512
+    ],
+    "equal/1/0": [
+      128,
+      128
+    ],
+    "dual/1/0/0": 256,
+    "dual/1/0/1": 256,
+    "equal/1/1": [
+      128,
+      128
+    ],
+    "dual/1/1/0": 256,
+    "dual/1/1/1": 256,
+    "mixed/1": [
+      512,
+      512
+    ],
+    "equal/2/0": [
+      128,
+      128
+    ],
+    "dual/2/0/0": 256,
+    "dual/2/0/1": 256,
+    "equal/2/1": [
+      128,
+      128
+    ],
+    "dual/2/1/0": 256,
+    "dual/2/1/1": 256,
+    "mixed/2": [
+      0,
+      1024
+    ],
+    "equal/3/0": [
+      128,
+      128
+    ],
+    "dual/3/0/0": 256,
+    "dual/3/0/1": 256,
+    "equal/3/1": [
+      128,
+      128
+    ],
+    "dual/3/1/0": 256,
+    "dual/3/1/1": 256,
+    "mixed/3": [
+      512,
+      512
+    ],
+    "ratio/0/1": [
+      256,
+      256
+    ],
+    "ratio/0/2": [
+      512,
+      256
+    ],
+    "ratio/0/3": [
+      768,
+      256
+    ],
+    "ratio/0/4": [
+      1024,
+      256
+    ],
+    "ratio/1/1": [
+      256,
+      256
+    ],
+    "ratio/1/2": [
+      512,
+      256
+    ],
+    "ratio/1/3": [
+      768,
+      256
+    ],
+    "ratio/1/4": [
+      1024,
+      256
+    ],
+    "four/1": {
+      "primary": [
+        256,
+        256,
+        256,
+        256
+      ],
+      "all": [
+        512,
+        512,
+        512,
+        512
+      ]
+    },
+    "four/3": {
+      "primary": [
+        384,
+        128,
+        384,
+        128
+      ],
+      "all": [
+        768,
+        256,
+        768,
+        256
+      ]
+    }
+  },
+  "goals": 99,
+  "missing": [],
+  "hits": {
+    "accepted/0/0/primary": 1358,
+    "accepted/0/0/secondary": 317,
+    "accepted/0/1/primary": 1334,
+    "accepted/0/1/secondary": 306,
+    "accepted/1/0/primary": 6245,
+    "accepted/1/0/secondary": 1610,
+    "accepted/1/1/primary": 5708,
+    "accepted/1/1/secondary": 1062,
+    "accepted/2/0/primary": 773,
+    "accepted/2/0/secondary": 331,
+    "accepted/2/1/primary": 1842,
+    "accepted/2/1/secondary": 275,
+    "accepted/3/0/primary": 1296,
+    "accepted/3/0/secondary": 312,
+    "accepted/3/1/primary": 1333,
+    "accepted/3/1/secondary": 299,
+    "active_reset": 4,
+    "blocked_high": 144,
+    "change/0/0": 50,
+    "change/0/1": 48,
+    "change/0/2": 39,
+    "change/0/3": 41,
+    "change/1/0": 21,
+    "change/1/1": 37,
+    "change/1/2": 35,
+    "change/1/3": 30,
+    "change/2/0": 33,
+    "change/2/1": 34,
+    "change/2/2": 29,
+    "change/2/3": 22,
+    "change/3/0": 28,
+    "change/3/1": 26,
+    "change/3/2": 28,
+    "change/3/3": 22,
+    "credit/0/0/0": 644,
+    "credit/0/0/1": 2070,
+    "credit/0/0/2": 662,
+    "credit/0/1/0": 600,
+    "credit/0/1/1": 2044,
+    "credit/0/1/2": 637,
+    "credit/1/0/0": 669,
+    "credit/1/0/1": 11834,
+    "credit/1/0/2": 2205,
+    "credit/1/1/0": 633,
+    "credit/1/1/1": 10761,
+    "credit/1/1/2": 3223,
+    "credit/2/0/0": 555,
+    "credit/2/0/1": 1500,
+    "credit/2/0/2": 1158,
+    "credit/2/1/0": 519,
+    "credit/2/1/1": 2448,
+    "credit/2/1/2": 93,
+    "credit/3/0/0": 528,
+    "credit/3/0/1": 1993,
+    "credit/3/0/2": 633,
+    "credit/3/1/0": 487,
+    "credit/3/1/1": 2010,
+    "credit/3/1/2": 621,
+    "dual/0/crossed": 306,
+    "dual/0/straight": 317,
+    "dual/1/crossed": 321,
+    "dual/1/straight": 2351,
+    "dual/2/crossed": 303,
+    "dual/2/straight": 303,
+    "dual/3/crossed": 298,
+    "dual/3/straight": 313,
+    "dual_conflict": 2145,
+    "end_visit": 1973,
+    "input_collision": 2348,
+    "interleave_vc": 1234,
+    "low_only": 773,
+    "owner_gap": 925,
+    "partial_restart": 80,
+    "pause_locked": 150,
+    "prefer_high": 1080,
+    "reload": 2347,
+    "restart_idle": 7,
+    "secondary_priority": 3,
+    "skip_blocked": 92,
+    "skip_empty": 199,
+    "starvation_window": 1,
+    "switch_locked": 293,
+    "tie/0/0": 288,
+    "tie/0/1": 281,
+    "tie/1/0": 3870,
+    "tie/1/1": 3870,
+    "tie/2/0": 274,
+    "tie/2/1": 274,
+    "tie/3/0": 278,
+    "tie/3/1": 285,
+    "two_weighted": 2672,
+    "weighted_tie/0/1": 1542,
+    "weighted_tie/0/2": 522,
+    "weighted_tie/0/3": 772,
+    "weighted_tie/0/4": 1034,
+    "weighted_tie/1/1": 1539,
+    "weighted_tie/1/2": 520,
+    "weighted_tie/1/3": 774,
+    "weighted_tie/1/4": 1037
+  },
+  "profile": [
+    2,
+    1,
+    2
+  ],
+  "code": {
+    "v_toggle": [
+      256,
+      268
+    ],
+    "v_line": [
+      20,
+      20
+    ],
+    "v_branch": [
+      22,
+      22
+    ]
+  },
+  "misses": [
+    [
+      "v_toggle",
+      "nf_v2_fifo.sv",
+      "14",
+      "rd[0]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_fifo.sv",
+      "14",
+      "wr[0]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_rr.sv",
+      "9",
+      "high[0]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_rr.sv",
+      "9",
+      "high[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[1]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[3]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[1]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[3]"
+    ]
+  ]
+}

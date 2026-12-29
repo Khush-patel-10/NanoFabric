@@ -1,0 +1,191 @@
+{
+  "cycles": 24764,
+  "directed": 2174,
+  "random": {
+    "11": 2873,
+    "29": 2874,
+    "47": 2939,
+    "83": 2687,
+    "131": 2906,
+    "197": 2789,
+    "257": 2839,
+    "419": 2683
+  },
+  "accepted": 8673,
+  "delivered": 8671,
+  "flushed": 2,
+  "packets": 3728,
+  "max_losses": 2,
+  "bench": {
+    "fixed": {
+      "flits": 128,
+      "cycles": 128,
+      "credit_stall_cycles": 64
+    },
+    "striped": {
+      "flits": 256,
+      "cycles": 128,
+      "credit_stall_cycles": 0
+    }
+  },
+  "hol_progress": true,
+  "goals": 74,
+  "missing": [],
+  "hits": {
+    "fill/0/0/0": 5295,
+    "fill/0/1/0": 4681,
+    "fill/1/0/0": 4620,
+    "fill/1/1/0": 5401,
+    "free/0/0/1": 6773,
+    "free/0/1/1": 6939,
+    "free/1/0/1": 14799,
+    "free/1/1/1": 14440,
+    "pause": 3,
+    "fill/0/0/1": 19448,
+    "fill/1/0/1": 20123,
+    "straight": 506,
+    "excess": 2,
+    "winner/0/0": 2197,
+    "packet/0/0/0/0": 276,
+    "winner/1/0": 2194,
+    "packet/1/0/1/0": 201,
+    "free/0/0/0": 17970,
+    "free/1/0/0": 9944,
+    "consecutive": 1468,
+    "fill/0/1/1": 20062,
+    "winner/0/1": 2156,
+    "packet/0/1/0/0": 213,
+    "two_returns": 59,
+    "free/0/1/0": 17804,
+    "contend": 1301,
+    "packet_lock": 18302,
+    "empty_lock": 3001,
+    "blocked": 16668,
+    "reset_active": 1,
+    "replace": 3763,
+    "backpressure": 21317,
+    "credit_stall": 50530,
+    "recover": 8196,
+    "active_return": 7431,
+    "retry": 5906,
+    "tail_wait": 13816,
+    "packet/0/0/0/1": 127,
+    "packet/1/0/1/1": 73,
+    "packet/1/0/1/2": 74,
+    "packet/0/0/0/2": 123,
+    "packet/1/0/1/3": 68,
+    "packet/0/0/0/3": 141,
+    "fill/1/1/1": 19342,
+    "winner/1/1": 2124,
+    "packet/1/1/1/0": 130,
+    "free/1/1/0": 10303,
+    "packet/1/1/1/1": 75,
+    "packet/0/1/0/1": 139,
+    "packet/0/1/0/2": 130,
+    "packet/1/1/1/2": 80,
+    "packet/0/1/0/3": 143,
+    "packet/1/1/1/3": 80,
+    "cross": 248,
+    "packet/1/0/0/0": 141,
+    "packet/0/0/1/0": 86,
+    "packet/1/0/0/1": 143,
+    "packet/0/0/1/1": 72,
+    "packet/0/0/1/2": 73,
+    "packet/1/0/0/2": 126,
+    "packet/0/0/1/3": 71,
+    "packet/1/0/0/3": 137,
+    "packet/0/1/1/0": 62,
+    "packet/1/1/0/0": 148,
+    "packet/0/1/1/1": 73,
+    "packet/1/1/0/1": 135,
+    "packet/1/1/0/2": 126,
+    "packet/0/1/1/2": 65,
+    "packet/1/1/0/3": 122,
+    "packet/0/1/1/3": 75,
+    "hol": 4456,
+    "isolate": 5235,
+    "interleave": 3539,
+    "input_conflict": 265
+  },
+  "profile": [
+    2,
+    1,
+    1
+  ],
+  "code": {
+    "v_toggle": [
+      223,
+      233
+    ],
+    "v_line": [
+      10,
+      10
+    ],
+    "v_branch": [
+      14,
+      14
+    ]
+  },
+  "misses": [
+    [
+      "v_toggle",
+      "nf_v2_fifo.sv",
+      "14",
+      "rd[0]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_fifo.sv",
+      "14",
+      "wr[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_out[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_out[1]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_out[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_out[3]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_oe[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_oe[1]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_oe[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_oe[3]"
+    ]
+  ]
+}

@@ -1,0 +1,10 @@
+fault,file,from,to,result,first assertion
+wrong_weight,nf_v2_router.sv,cfg_weights[q*WEIGHT_WIDTH,cfg_weights[(N-1-q)*WEIGHT_WIDTH,detected,"('cursor', (8918, 1, (2, 2, 1, 1), [(0, 0), (1, 0)], [(0, 0)]))"
+stuck_quota,nf_v2_router.sv,left - 1'b1,left - 1'b0,detected,"('cursor', (2388, 1, (4, 4, 4, 4), [(0, 0), (1, 0)], [(0, 0), (1, 0)]))"
+carry_skipped_turn,nf_v2_router.sv,&& first[cursor],&& (|first),detected,"('cursor', (2652, 1, (4, 4, 4, 4), [(0, 0)], [(0, 0)]))"
+ignore_update,nf_v2_router.sv,!cfg_restart && (|left),(|left),detected,"('cursor', (18, 1, (1, 1, 1, 1), [(1, 1), (0, 0)], [(1, 1)]))"
+charge_secondary,nf_v2_router.sv,if (first[q]) extra,if (pop[q]) extra,detected,"('cursor', (15680, 1, (2, 1, 3, 3), [(0, 1), (1, 1)], [(0, 1), (1, 1)]))"
+reserved_qos,nf_v2_router.sv,cfg_mode == 2'b10,cfg_mode[1],detected,"('flags', (22, 3, (1, 1, 1, 1), [(0, 0), (1, 1)], [(0, 0)]), 96, 80)"
+invert_class,nf_v2_rr.sv,2'b10,2'b01,detected,"('flags', (12, 2, (1, 1, 1, 1), [(1, 1), (0, 0)], [(1, 1)]), 80, 96)"
+block_low,nf_v2_rr.sv,qos && (|high),qos,detected,"('flags', (4213, 2, (1, 1, 1, 1), [(0, 0), (1, 0)], [(0, 0)]), 0, 80)"
+secondary_no_qos,nf_v2_router.sv,".requests(compatible), .qos,",".requests(compatible), .qos(1'b0),",detected,"('payload', (8390, 2, (1, 1, 1, 1), [(0, 1), (1, 1), (1, 0)], [(0, 1), (1, 1)]), {1: 0, 2: 4}, {1: 0, 3: 4})"

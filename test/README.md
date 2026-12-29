@@ -1,15 +1,5 @@
 # Tiny Tapeout simulation
 
-`make` runs the packet regression against the seven RTL files in `../src`.
-The `test` module uses only the `tt_um_nanofabric` GPIO interface and reuses
-`verification/models/router_model.py` and the independent router scoreboard.
+The active bench checks the P6 V2 wrapper through TT pins. It exercises all four policies, checks transfers against the Python packet and credit models, and reads the PMU. The original test.py remains available for the V1 interface in commit 5e26cdc.
 
-The official `ttihp27a` workflow downloads the hardened netlist as
-`gate_level_netlist.v`, installs Icarus 13 and the IHP SG13G2 cell models, then
-runs `GATES=yes make`. `test/requirements.txt` pins Cocotb 1.8.0 for that
-workflow. The bench writes `results.xml` and `tb.vcd`; the workflow uploads
-these outputs. Run locally with an existing IHP PDK using:
-
-```sh
-PDK_ROOT=/path/to/pdk-root PDK=ihp-sg13g2 GATES=yes make
-```
+Run `make` here with Icarus for the RTL path. The hosted ttihp27a gate-level job uses `GATES=yes make` with gate_level_netlist.v and the IHP cell models. Keep the model and verification directories in the checkout. The hosted run produces results.xml and tb.vcd.

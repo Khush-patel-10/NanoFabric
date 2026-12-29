@@ -1,0 +1,231 @@
+{
+  "cycles": 1444,
+  "directed": 788,
+  "random": {
+    "11": 311,
+    "29": 345
+  },
+  "accepted": 876,
+  "delivered": 873,
+  "flushed": 3,
+  "packets": 666,
+  "max_losses": 1,
+  "bench": {
+    "fixed": {
+      "flits": 256,
+      "cycles": 128,
+      "credit_stall_cycles": 0
+    },
+    "striped": {
+      "flits": 256,
+      "cycles": 128,
+      "credit_stall_cycles": 0
+    }
+  },
+  "hol_progress": false,
+  "goals": 48,
+  "missing": [],
+  "hits": {
+    "fill/0/0/0": 117,
+    "fill/1/0/0": 145,
+    "free/0/0/2": 118,
+    "free/1/0/2": 377,
+    "pause": 3,
+    "fill/0/0/1": 356,
+    "fill/1/0/1": 334,
+    "straight": 306,
+    "excess": 2,
+    "winner/0/0": 442,
+    "packet/0/0/0/0": 281,
+    "winner/1/0": 431,
+    "packet/1/0/1/0": 264,
+    "free/0/0/1": 513,
+    "free/1/0/1": 433,
+    "backpressure": 883,
+    "contend": 59,
+    "packet_lock": 311,
+    "empty_lock": 4,
+    "blocked": 811,
+    "reset_active": 1,
+    "consecutive": 373,
+    "active_return": 508,
+    "send_return": 682,
+    "packet/0/0/0/1": 7,
+    "packet/1/0/1/1": 7,
+    "packet/1/0/1/2": 5,
+    "packet/0/0/0/2": 8,
+    "packet/1/0/1/3": 11,
+    "packet/0/0/0/3": 17,
+    "cross": 24,
+    "packet/0/0/1/0": 5,
+    "packet/1/0/0/0": 21,
+    "packet/0/0/1/1": 6,
+    "packet/1/0/0/1": 7,
+    "packet/1/0/0/2": 5,
+    "packet/0/0/1/2": 7,
+    "packet/1/0/0/3": 11,
+    "packet/0/0/1/3": 4,
+    "credit_stall": 1357,
+    "free/0/0/0": 800,
+    "free/1/0/0": 621,
+    "fill/0/0/2": 958,
+    "fill/1/0/2": 952,
+    "recover": 149,
+    "retry": 150,
+    "replace": 223,
+    "tail_wait": 271
+  },
+  "profile": [
+    1,
+    2,
+    2
+  ],
+  "code": {
+    "v_toggle": [
+      173,
+      195
+    ],
+    "v_line": [
+      11,
+      11
+    ],
+    "v_branch": [
+      20,
+      20
+    ]
+  },
+  "misses": [
+    [
+      "v_toggle",
+      "nf_crossbar.sv",
+      "11",
+      "out0_flit[3]"
+    ],
+    [
+      "v_toggle",
+      "nf_crossbar.sv",
+      "12",
+      "out1_flit[3]"
+    ],
+    [
+      "v_toggle",
+      "nf_crossbar.sv",
+      "7",
+      "in0_flit[3]"
+    ],
+    [
+      "v_toggle",
+      "nf_crossbar.sv",
+      "8",
+      "in1_flit[3]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "29",
+      "src[0][3]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "29",
+      "src[1][3]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "29",
+      "sink[0][3]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "29",
+      "sink[1][3]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "8",
+      "out_vc[0]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "8",
+      "out_vc[1]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uo_out[3]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uo_out[7]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_out[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_out[1]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_out[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_out[3]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_oe[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_oe[1]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_oe[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "4",
+      "uio_oe[3]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "9",
+      "out_vc[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "9",
+      "out_vc[1]"
+    ]
+  ]
+}

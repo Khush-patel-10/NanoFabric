@@ -2,12 +2,12 @@ SIM ?= icarus
 TOPLEVEL_LANG ?= verilog
 TOPLEVEL := tb
 # MODULE is used by Cocotb 1.x; COCOTB_TEST_MODULES is used by Cocotb 2.x.
-MODULE := test
-COCOTB_TEST_MODULES := test
+MODULE := test_v2_pins
+COCOTB_TEST_MODULES := test_v2_pins
 
 ROOT := $(abspath ..)
 SRC_DIR := $(ROOT)/src
-PROJECT_SOURCES := nf_fifo.sv nf_packet_ctrl.sv nf_arbiter.sv nf_credit_ctrl.sv nf_crossbar.sv nanofabric_router.sv tt_um_nanofabric.sv
+PROJECT_SOURCES := nf_crossbar.sv nf_v2_fifo.sv nf_v2_rr.sv nf_v2_config.sv nf_v2_pmu.sv nf_v2_router.sv tt_um_nanofabric_v2.sv
 
 ifeq ($(GATES),yes)
 SIM_BUILD := sim_build/gl
@@ -26,6 +26,6 @@ endif
 
 VERILOG_SOURCES += $(CURDIR)/tb.v
 COMPILE_ARGS += -I$(SRC_DIR)
-export PYTHONPATH := $(ROOT)/verification/unit/router:$(ROOT)/verification/models:$(PYTHONPATH)
+export PYTHONPATH := $(ROOT)/verification/unit/v2:$(ROOT)/verification/models:$(PYTHONPATH)
 
 include $(shell cocotb-config --makefiles)/Makefile.sim

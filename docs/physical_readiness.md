@@ -1,26 +1,19 @@
-# Tiny Tapeout hosted-flow readiness
+# V2 physical feasibility checkpoint
 
-Configuration follows the official Tiny Tapeout IHP Verilog template (`info.yaml`, `src/`, YAML schema version 6) and its `ttihp27a` workflow action. The hosted GDS job requests `ihp-sg13g2` and pins LibreLane 3.0.17, which is the version selected by the official action for that PDK. The local verification/mapping baseline used SG13G2 revision `c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c`; the action resolves its PDK through its bundled LibreLane/Ciel flow on the hosted runner. The action does not expose a PDK-revision input, so this workflow does not independently pin the Ciel revision.
+The submission targets tt_um_nanofabric_v2 at 50 MHz on one IHP SG13G2 tile. The P6 defaults are two inputs and outputs, three-bit flits, two VCs, FIFO depth one, two credits per output VC, two-bit weights and three-bit ages. WRR, QoS, adaptive arbitration, aging, runtime configuration and the PMU are enabled. The cycle counter and both event counters are eight bits.
 
-All seven `src/*.sv` files are byte-identical copies of the verified `rtl/*.sv` baseline. `rtl/` remains the source of record. The wrapper GPIO assignments match [router interface documentation](architecture/router.md). `clock_hz: 0` leaves frequency unspecified because no target frequency has been validated; timing reports from the hosted flow must be reviewed before claiming a clock target.
+Run `python3 scripts/v2/stage.py --check` from the repository root. The script expands the shared parameter header in two files, checks the defaults, lints and elaborates the seven listed sources, and compares the resulting overlay to the submission. Use `--publish` only to refresh those files after a reviewed RTL change. The tag v1.0-physical-baseline preserves V1. The V1-only sources still present in src are outside the V2 file list.
 
-The workflow uses GitHub-hosted `ubuntu-26.04` runners. It runs GDS, Tiny Tapeout precheck, gate-level test, and viewer jobs. Physical implementation is not run locally. No custom SDC is added: the current design has a clock input, but an arbitrary frequency constraint would be unsupported by timing evidence.
+The push trigger in .github/workflows/gds.yaml starts ttihp27a with LibreLane 3.0.17. The hosted flow resolves the PDK. Check its revision against the [local mapping](../reports/v2/phase6/P6_pmu_tt_um_nanofabric_v2.txt). Retain the precheck, gate-level test and viewer jobs.
 
-## First GitHub setup and run
+## Retrieve the run
 
-After creating an empty GitHub repository named `NanoFabric` under the desired account, from the project root:
+After pushing the checkpoint branch and once the run appears, use GitHub CLI from the same checkout.
 
-```sh
-git remote add origin https://github.com/<OWNER>/NanoFabric.git
-git push -u origin master
+```bash
+run_id=$(gh run list --workflow gds.yaml --commit "$(git rev-parse HEAD)" --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch "$run_id"
+gh run download "$run_id" --dir "build/v2/hosted/$run_id"
 ```
 
-The `push` starts the workflow automatically. To rerun it manually after the workflow is present on GitHub:
-
-```sh
-gh workflow run gds.yaml --repo <OWNER>/NanoFabric --ref master
-gh run list --repo <OWNER>/NanoFabric --workflow gds.yaml
-gh run watch --repo <OWNER>/NanoFabric <RUN_ID>
-```
-
-Download the `GDS_logs`, `tt_submission`, and `gds_render` artifacts from the completed run using the GitHub Actions UI or `gh run download <RUN_ID> --repo <OWNER>/NanoFabric`.
+Record the commit, resolved clock constraints, die and core geometry, placement rows and actual utilization. Compare mapped and final cell inventories, including CTS, repair, tap, filler and decap cells. Check congestion overflow, route violations, extracted setup and hold WNS/TNS by corner, unconstrained paths, DRC, LVS and precheck. Distinguish skipped checks from clean reports. Estimate usable headroom from legal placement sites, routing and timing margins together. The 60% placement density setting and synthesis figures alone cannot establish physical feasibility.

@@ -1,0 +1,6 @@
+{
+  "cycles": 8,
+  "bench": {
+    "full_over_partial": true
+  }
+}

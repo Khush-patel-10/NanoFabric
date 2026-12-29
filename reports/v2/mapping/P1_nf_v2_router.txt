@@ -1,0 +1,89 @@
+P1 nf_v2_router V=1 FIFO=2 Credit=2
+c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c sg13g2_stdcell_typ_1p20V_25C.lib
+LEF 3187.9008 um^2
+
+11. Printing statistics.
+
+=== $paramod$986de20c7f229c07d7aef53d4d34955993c4021e\nf_v2_router ===
+
+   Number of wires:                193
+   Number of wire bits:            281
+   Number of public wires:          68
+   Number of public wire bits:     150
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                171
+     $_ANDNOT_                      32
+     $_AND_                          6
+     $_DFFE_PP_                     12
+     $_MUX_                         16
+     $_NAND_                         2
+     $_NOR_                         13
+     $_NOT_                         22
+     $_ORNOT_                       12
+     $_OR_                          22
+     $_SDFFE_PN0N_                  10
+     $_SDFFE_PN0P_                   6
+     $_SDFFE_PN1P_                   2
+     $_SDFFE_PP0P_                   1
+     $_XOR_                         15
+
+
+15. Printing statistics.
+
+=== $paramod$986de20c7f229c07d7aef53d4d34955993c4021e\nf_v2_router ===
+
+   Number of wires:                212
+   Number of wire bits:            293
+   Number of public wires:          67
+   Number of public wire bits:     148
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                186
+     sg13g2_a21o_1                  10
+     sg13g2_a21oi_1                 14
+     sg13g2_a221oi_1                 5
+     sg13g2_a22oi_1                  5
+     sg13g2_and2_1                   5
+     sg13g2_and3_1                   3
+     sg13g2_dfrbpq_1                31
+     sg13g2_inv_1                    8
+     sg13g2_mux2_1                  21
+     sg13g2_nand2_1                 12
+     sg13g2_nand2b_1                 9
+     sg13g2_nand3_1                  5
+     sg13g2_nand3b_1                 1
+     sg13g2_nand4_1                  1
+     sg13g2_nor2_1                  20
+     sg13g2_nor2b_1                  4
+     sg13g2_nor3_1                   1
+     sg13g2_o21ai_1                 14
+     sg13g2_or2_1                    4
+     sg13g2_xnor2_1                  7
+     sg13g2_xor2_1                   6
+
+   Chip area for module '$paramod$986de20c7f229c07d7aef53d4d34955993c4021e\nf_v2_router': 3187.711800
+
+
+ABC combinational cuts only
+ABC: WireLoad = "none"  Gates =    155 (  5.2 %)   Cap =  6.3 ff (  8.1 %)   Area =     1669.06 ( 83.9 %)   Delay =  1965.63 ps  ( 15.5 %)
+ABC: Path  0 --      16 : 0    3 pi             A =   0.00  Df =   0.0   -0.0 ps  S =   0.0 ps  Cin =  0.0 ff  Cout =   9.3 ff  Cmax =   0.0 ff  G =    0
+ABC: Path  1 --      96 : 2    4 sg13g2_nor2_1  A =   7.26  Df = 108.3  -64.0 ps  S = 126.3 ps  Cin =  3.0 ff  Cout =  13.5 ff  Cmax = 300.0 ff  G =  447
+ABC: Path  2 --     101 : 3    7 sg13g2_mux2_1  A =  18.14  Df = 342.2  -11.3 ps  S = 103.3 ps  Cin =  3.6 ff  Cout =  22.3 ff  Cmax = 300.0 ff  G =  614
+ABC: Path  3 --     103 : 2    8 sg13g2_xnor2_1 A =  14.52  Df = 559.9   -5.4 ps  S = 228.4 ps  Cin =  5.4 ff  Cout =  24.2 ff  Cmax = 300.0 ff  G =  446
+ABC: Path  4 --     121 : 3   10 sg13g2_a21oi_1 A =   9.07  Df =1334.1  -10.0 ps  S = 310.3 ps  Cin =  3.0 ff  Cout =  34.4 ff  Cmax = 300.0 ff  G = 1133
+ABC: Path  5 --     219 : 2    2 sg13g2_xor2_1  A =  14.52  Df =1811.1  -79.8 ps  S = 124.1 ps  Cin =  5.4 ff  Cout =   8.4 ff  Cmax = 300.0 ff  G =  151
+ABC: Path  6 --     220 : 2    1 sg13g2_xor2_1  A =  14.52  Df =1936.5  -89.3 ps  S =  55.5 ps  Cin =  5.4 ff  Cout =   3.0 ff  Cmax = 300.0 ff  G =   53
+ABC: Path  7 --     221 : 2    1 sg13g2_nor2_1  A =   7.26  Df =1965.6  -79.7 ps  S =  40.7 ps  Cin =  3.0 ff  Cout =   0.0 ff  Cmax = 300.0 ff  G =    0
+ABC: Start-point = pi15 (\queue[0].remaining [1]).  End-point = po28 ($auto$rtlil.cc:2609:MuxGate$1640).
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbp_1' - skipping.
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbp_2' - skipping.
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbpq_1' - skipping.
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbpq_2' - skipping.
+Warning: Replacing memory \head with list of registers. See rtl/v2/nf_v2_router.sv:0
+Warning: Replacing memory \select_src with list of registers. See rtl/v2/nf_v2_router.sv:85
+Warning: Replacing memory \sink with list of registers. See rtl/v2/nf_v2_router.sv:0
+Warning: Replacing memory \src with list of registers. See rtl/v2/nf_v2_router.sv:77
+Warning: Replacing memory \src with list of registers. See rtl/v2/nf_v2_router.sv:79

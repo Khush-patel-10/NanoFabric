@@ -1,0 +1,97 @@
+P4 nf_v2_router V=2 FIFO=3 Credit=3
+c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c sg13g2_stdcell_typ_1p20V_25C.lib
+LEF 8251.8912 um^2
+
+11. Printing statistics.
+
+=== $paramod$d058da146b312b4205f656511823f7a197a193e2\nf_v2_router ===
+
+   Number of wires:                416
+   Number of wire bits:            577
+   Number of public wires:          99
+   Number of public wire bits:     247
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                431
+     $_ANDNOT_                      91
+     $_AND_                         14
+     $_DFFE_PP_                     36
+     $_DFF_P_                        5
+     $_MUX_                         52
+     $_NAND_                         5
+     $_NOR_                         34
+     $_NOT_                         27
+     $_ORNOT_                       29
+     $_OR_                          64
+     $_SDFFE_PN0N_                  12
+     $_SDFFE_PN0P_                  24
+     $_SDFFE_PN1P_                   8
+     $_XOR_                         30
+
+
+15. Printing statistics.
+
+=== $paramod$d058da146b312b4205f656511823f7a197a193e2\nf_v2_router ===
+
+   Number of wires:                489
+   Number of wire bits:            635
+   Number of public wires:          94
+   Number of public wire bits:     239
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                493
+     sg13g2_a21o_1                  14
+     sg13g2_a21oi_1                 56
+     sg13g2_a221oi_1                16
+     sg13g2_a22oi_1                  9
+     sg13g2_and2_1                  16
+     sg13g2_and3_1                   3
+     sg13g2_dfrbpq_1                85
+     sg13g2_inv_1                   24
+     sg13g2_mux2_1                  43
+     sg13g2_nand2_1                 67
+     sg13g2_nand2b_1                16
+     sg13g2_nand3_1                 15
+     sg13g2_nand4_1                  4
+     sg13g2_nor2_1                  44
+     sg13g2_nor2b_1                 12
+     sg13g2_nor3_1                  12
+     sg13g2_o21ai_1                 26
+     sg13g2_or2_1                   10
+     sg13g2_or3_1                    1
+     sg13g2_or4_1                    1
+     sg13g2_xnor2_1                 13
+     sg13g2_xor2_1                   6
+
+   Chip area for module '$paramod$d058da146b312b4205f656511823f7a197a193e2\nf_v2_router': 8251.551000
+
+
+ABC combinational cuts only
+ABC: WireLoad = "none"  Gates =    408 (  5.9 %)   Cap =  6.3 ff (  6.7 %)   Area =     4087.50 ( 86.5 %)   Delay =  2963.01 ps  (  8.6 %)
+ABC: Path  0 --       2 : 0    3 pi              A =   0.00  Df =   0.0   -0.0 ps  S =   0.0 ps  Cin =  0.0 ff  Cout =   8.2 ff  Cmax =   0.0 ff  G =    0
+ABC: Path  1 --     215 : 2    4 sg13g2_nor2b_1  A =   9.07  Df = 129.5  -53.0 ps  S = 117.7 ps  Cin =  2.6 ff  Cout =  12.2 ff  Cmax = 300.0 ff  G =  459
+ABC: Path  2 --     218 : 5    3 sg13g2_a221oi_1 A =  14.52  Df = 276.3  -16.1 ps  S = 177.8 ps  Cin =  3.0 ff  Cout =   8.8 ff  Cmax = 300.0 ff  G =  292
+ABC: Path  3 --     220 : 3    6 sg13g2_a21o_1   A =  12.70  Df = 481.1  -31.8 ps  S =  95.1 ps  Cin =  2.7 ff  Cout =  20.1 ff  Cmax = 300.0 ff  G =  737
+ABC: Path  4 --     231 : 2    2 sg13g2_xnor2_1  A =  14.52  Df = 610.5  -42.3 ps  S =  89.0 ps  Cin =  5.4 ff  Cout =   6.1 ff  Cmax = 300.0 ff  G =  112
+ABC: Path  5 --     238 : 5    7 sg13g2_a221oi_1 A =  14.52  Df = 877.8  -95.3 ps  S = 321.9 ps  Cin =  3.0 ff  Cout =  20.6 ff  Cmax = 300.0 ff  G =  682
+ABC: Path  6 --     278 : 3    3 sg13g2_a21oi_1  A =   9.07  Df = 994.3  -68.1 ps  S = 123.8 ps  Cin =  3.0 ff  Cout =   9.5 ff  Cmax = 300.0 ff  G =  306
+ABC: Path  7 --     282 : 3    5 sg13g2_a21o_1   A =  12.70  Df =1168.3  -71.3 ps  S =  74.8 ps  Cin =  2.7 ff  Cout =  14.9 ff  Cmax = 300.0 ff  G =  537
+ABC: Path  8 --     291 : 5    1 sg13g2_a221oi_1 A =  14.52  Df =1321.6 -136.5 ps  S = 120.9 ps  Cin =  3.0 ff  Cout =   3.1 ff  Cmax = 300.0 ff  G =  101
+ABC: Path  9 --     296 : 5    8 sg13g2_a221oi_1 A =  14.52  Df =1543.5  -27.1 ps  S = 358.9 ps  Cin =  3.0 ff  Cout =  23.5 ff  Cmax = 300.0 ff  G =  776
+ABC: Path 10 --     306 : 3    1 sg13g2_a21o_1   A =  12.70  Df =1741.4   -7.1 ps  S =  35.8 ps  Cin =  2.7 ff  Cout =   3.1 ff  Cmax = 300.0 ff  G =  110
+ABC: Path 11 --     307 : 4    2 sg13g2_nand4_1  A =  10.89  Df =1865.6  -68.2 ps  S = 135.3 ps  Cin =  3.0 ff  Cout =   6.5 ff  Cmax = 300.0 ff  G =  215
+ABC: Path 12 --     323 : 3   12 sg13g2_o21ai_1  A =   9.07  Df =2239.3 -165.2 ps  S = 405.6 ps  Cin =  3.3 ff  Cout =  38.4 ff  Cmax = 300.0 ff  G = 1130
+ABC: Path 13 --     357 : 3    8 sg13g2_o21ai_1  A =   9.07  Df =2505.3 -128.9 ps  S = 275.2 ps  Cin =  3.3 ff  Cout =  23.7 ff  Cmax = 300.0 ff  G =  696
+ABC: Path 14 --     495 : 3    4 sg13g2_nor3_1   A =   9.07  Df =2777.4 -243.1 ps  S = 275.2 ps  Cin =  3.0 ff  Cout =  18.2 ff  Cmax = 300.0 ff  G =  605
+ABC: Path 15 --     552 : 3    1 sg13g2_mux2_1   A =  18.14  Df =2963.0 -255.3 ps  S =  26.3 ps  Cin =  3.6 ff  Cout =   0.0 ff  Cmax = 300.0 ff  G =    0
+ABC: Start-point = pi1 (\queue[3].fifo.rd [0]).  End-point = po70 ($auto$rtlil.cc:2609:MuxGate$3292).
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbp_1' - skipping.
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbp_2' - skipping.
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbpq_1' - skipping.
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbpq_2' - skipping.
+Warning: Replacing memory \head with list of registers. See rtl/v2/nf_v2_router.sv:0
+Warning: Replacing memory \select_src with list of registers. See rtl/v2/nf_v2_router.sv:85
+Warning: Replacing memory \sink with list of registers. See rtl/v2/nf_v2_router.sv:0
+Warning: Replacing memory \src with list of registers. See rtl/v2/nf_v2_router.sv:79

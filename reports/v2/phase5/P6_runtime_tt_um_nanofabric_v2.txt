@@ -1,0 +1,114 @@
+P6 tt_um_nanofabric_v2 V=2 FIFO=1 Credit=2 P6_runtime  
+c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c sg13g2_stdcell_typ_1p20V_25C.lib
+LEF 9293.3568 um^2
+
+12. Printing statistics.
+
+=== tt_um_nanofabric_v2 ===
+
+   Number of wires:                711
+   Number of wire bits:            987
+   Number of public wires:         145
+   Number of public wire bits:     415
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                673
+     $_ANDNOT_                     160
+     $_AND_                         24
+     $_DFFE_PP_                     12
+     $_DFF_P_                        8
+     $_MUX_                         95
+     $_NAND_                        18
+     $_NOR_                         29
+     $_NOT_                         61
+     $_ORNOT_                       25
+     $_OR_                         130
+     $_SDFFE_PN0N_                   9
+     $_SDFFE_PN0P_                  26
+     $_SDFFE_PN1P_                   4
+     $_SDFFE_PP0P_                   8
+     $_SDFF_PP0_                    14
+     $_XNOR_                         7
+     $_XOR_                         43
+
+
+16. Printing statistics.
+
+=== tt_um_nanofabric_v2 ===
+
+   Number of wires:                658
+   Number of wire bits:            913
+   Number of public wires:         133
+   Number of public wire bits:     388
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                618
+     sg13g2_a21o_1                  10
+     sg13g2_a21oi_1                 55
+     sg13g2_a221oi_1                 7
+     sg13g2_a22oi_1                 32
+     sg13g2_and2_1                  43
+     sg13g2_and3_1                   1
+     sg13g2_and4_1                   1
+     sg13g2_dfrbpq_1                81
+     sg13g2_inv_1                   18
+     sg13g2_mux2_1                  44
+     sg13g2_nand2_1                 58
+     sg13g2_nand2b_1                16
+     sg13g2_nand3_1                 28
+     sg13g2_nand3b_1                 5
+     sg13g2_nand4_1                 19
+     sg13g2_nor2_1                  58
+     sg13g2_nor2b_1                 20
+     sg13g2_nor3_1                  13
+     sg13g2_nor4_1                   5
+     sg13g2_o21ai_1                 54
+     sg13g2_or2_1                   25
+     sg13g2_or3_1                    5
+     sg13g2_or4_1                    3
+     sg13g2_xnor2_1                 13
+     sg13g2_xor2_1                   4
+
+   Chip area for module '\tt_um_nanofabric_v2': 9292.147200
+
+
+ABC combinational cuts only
+ABC: WireLoad = "none"  Gates =    537 (  3.4 %)   Cap =  6.8 ff (  7.3 %)   Area =     5324.05 ( 85.5 %)   Delay =  4311.12 ps  (  9.3 %)
+ABC: Path  0 --      62 : 0    4 pi              A =   0.00  Df =   0.0   -0.0 ps  S =   0.0 ps  Cin =  0.0 ff  Cout =  11.4 ff  Cmax =   0.0 ff  G =    0
+ABC: Path  1 --     204 : 4    3 sg13g2_nor4_1   A =  10.89  Df = 208.5 -169.0 ps  S = 214.2 ps  Cin =  2.9 ff  Cout =   9.3 ff  Cmax = 300.0 ff  G =  305
+ABC: Path  2 --     217 : 3   15 sg13g2_nand3_1  A =   9.07  Df = 614.1 -392.4 ps  S = 402.5 ps  Cin =  3.0 ff  Cout =  49.4 ff  Cmax = 300.0 ff  G = 1628
+ABC: Path  3 --     224 : 3    4 sg13g2_o21ai_1  A =   9.07  Df = 859.7 -486.4 ps  S = 195.2 ps  Cin =  3.3 ff  Cout =  11.6 ff  Cmax = 300.0 ff  G =  341
+ABC: Path  4 --     227 : 4    1 sg13g2_a22oi_1  A =  10.85  Df = 974.1 -492.2 ps  S =  81.5 ps  Cin =  3.1 ff  Cout =   3.5 ff  Cmax = 300.0 ff  G =  109
+ABC: Path  5 --     228 : 3    1 sg13g2_o21ai_1  A =   9.07  Df =1066.4 -517.0 ps  S =  74.3 ps  Cin =  3.3 ff  Cout =   3.1 ff  Cmax = 300.0 ff  G =   92
+ABC: Path  6 --     229 : 3    2 sg13g2_a21oi_1  A =   9.07  Df =1153.1 -507.4 ps  S =  88.0 ps  Cin =  3.0 ff  Cout =   6.5 ff  Cmax = 300.0 ff  G =  210
+ABC: Path  7 --     231 : 3    6 sg13g2_o21ai_1  A =   9.07  Df =1343.4 -557.9 ps  S = 203.9 ps  Cin =  3.3 ff  Cout =  17.2 ff  Cmax = 300.0 ff  G =  515
+ABC: Path  8 --     309 : 3    1 sg13g2_a21oi_1  A =   9.07  Df =1591.0 -146.5 ps  S =  67.5 ps  Cin =  3.0 ff  Cout =   2.6 ff  Cmax = 300.0 ff  G =   86
+ABC: Path  9 --     322 : 4    4 sg13g2_or4_1    A =  14.52  Df =1749.6  -61.7 ps  S =  69.2 ps  Cin =  2.5 ff  Cout =  11.9 ff  Cmax = 300.0 ff  G =  470
+ABC: Path 10 --     324 : 3    8 sg13g2_a21oi_1  A =   9.07  Df =1903.4   -9.4 ps  S = 215.5 ps  Cin =  3.0 ff  Cout =  23.1 ff  Cmax = 300.0 ff  G =  761
+ABC: Path 11 --     336 : 3    1 sg13g2_or3_1    A =  12.70  Df =2065.7  -41.2 ps  S =  35.9 ps  Cin =  2.5 ff  Cout =   3.1 ff  Cmax = 300.0 ff  G =  119
+ABC: Path 12 --     337 : 4    4 sg13g2_nand4_1  A =  10.89  Df =2265.0  -97.8 ps  S = 251.7 ps  Cin =  3.0 ff  Cout =  20.7 ff  Cmax = 300.0 ff  G =  686
+ABC: Path 13 --     349 : 2    4 sg13g2_xor2_1   A =  14.52  Df =2455.8 -115.1 ps  S = 133.1 ps  Cin =  5.4 ff  Cout =  11.9 ff  Cmax = 300.0 ff  G =  211
+ABC: Path 14 --     360 : 4    2 sg13g2_nand4_1  A =  10.89  Df =2549.7  -50.8 ps  S = 115.7 ps  Cin =  3.0 ff  Cout =   6.4 ff  Cmax = 300.0 ff  G =  208
+ABC: Path 15 --     361 : 4    4 sg13g2_nand4_1  A =  10.89  Df =2734.9 -121.4 ps  S = 164.8 ps  Cin =  3.0 ff  Cout =  12.7 ff  Cmax = 300.0 ff  G =  409
+ABC: Path 16 --     378 : 2    1 sg13g2_and2_1   A =   9.07  Df =2859.0 -138.2 ps  S =  29.8 ps  Cin =  2.5 ff  Cout =   3.5 ff  Cmax = 300.0 ff  G =  132
+ABC: Path 17 --     380 : 3    3 sg13g2_o21ai_1  A =   9.07  Df =2980.9 -177.7 ps  S = 123.8 ps  Cin =  3.3 ff  Cout =   8.5 ff  Cmax = 300.0 ff  G =  256
+ABC: Path 18 --     392 : 3    7 sg13g2_a21oi_1  A =   9.07  Df =3409.0 -154.8 ps  S = 197.4 ps  Cin =  3.0 ff  Cout =  20.7 ff  Cmax = 300.0 ff  G =  669
+ABC: Path 19 --     599 : 3    2 sg13g2_or3_1    A =  12.70  Df =3544.4 -120.0 ps  S =  44.2 ps  Cin =  2.5 ff  Cout =   5.9 ff  Cmax = 300.0 ff  G =  233
+ABC: Path 20 --     603 : 3    3 sg13g2_a21o_1   A =  12.70  Df =3663.0  -17.8 ps  S =  51.7 ps  Cin =  2.7 ff  Cout =   8.7 ff  Cmax = 300.0 ff  G =  316
+ABC: Path 21 --     608 : 4    3 sg13g2_nand4_1  A =  10.89  Df =3793.9  -87.4 ps  S = 135.9 ps  Cin =  3.0 ff  Cout =   9.3 ff  Cmax = 300.0 ff  G =  301
+ABC: Path 22 --     615 : 5    1 sg13g2_a221oi_1 A =  14.52  Df =3990.4 -190.3 ps  S = 136.4 ps  Cin =  3.0 ff  Cout =   5.1 ff  Cmax = 300.0 ff  G =  172
+ABC: Path 23 --     616 : 2    2 sg13g2_xnor2_1  A =  14.52  Df =4128.3 -210.8 ps  S =  95.9 ps  Cin =  5.4 ff  Cout =   5.9 ff  Cmax = 300.0 ff  G =  107
+ABC: Path 24 --     617 : 3    1 sg13g2_mux2_1   A =  18.14  Df =4239.2 -205.1 ps  S =  33.9 ps  Cin =  3.6 ff  Cout =   2.3 ff  Cmax = 300.0 ff  G =   63
+ABC: Path 25 --     619 : 2    1 sg13g2_nor2b_1  A =   9.07  Df =4311.1 -214.0 ps  S =  45.8 ps  Cin =  2.6 ff  Cout =   0.0 ff  Cmax = 300.0 ff  G =    0
+ABC: Start-point = pi61 (\uio_in [1]).  End-point = po61 ($auto$rtlil.cc:2609:MuxGate$4533).
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbp_1' - skipping.
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbp_2' - skipping.
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbpq_1' - skipping.
+Warning: Found unsupported expression 'SCE*SCD+SCE'*D' in pin attribute of cell 'sg13g2_sdfrbpq_2' - skipping.
+Warning: Replacing memory \head with list of registers. See rtl/v2/nf_v2_router.sv:0
+Warning: Replacing memory \partner.budget with list of registers. See rtl/v2/nf_v2_router.sv:145
+Warning: Replacing memory \select_src with list of registers. See rtl/v2/nf_v2_router.sv:172
+Warning: Replacing memory \sink with list of registers. See rtl/v2/nf_v2_router.sv:0
+Warning: Replacing memory \src with list of registers. See rtl/v2/nf_v2_router.sv:166

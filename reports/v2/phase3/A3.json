@@ -1,0 +1,290 @@
+{
+  "arb": "A3",
+  "width": 1,
+  "wrr": 1,
+  "qos": 1,
+  "cycles": 9839,
+  "directed": 9407,
+  "random": {
+    "11": 225,
+    "29": 207
+  },
+  "accepted": 11702,
+  "delivered": 11633,
+  "flushed": 69,
+  "packets": 11440,
+  "bench": {
+    "equal/0/0": [
+      128,
+      128
+    ],
+    "dual/0/0/0": 256,
+    "dual/0/0/1": 256,
+    "equal/0/1": [
+      128,
+      128
+    ],
+    "dual/0/1/0": 256,
+    "dual/0/1/1": 256,
+    "mixed/0": [
+      512,
+      512
+    ],
+    "equal/1/0": [
+      128,
+      128
+    ],
+    "dual/1/0/0": 256,
+    "dual/1/0/1": 256,
+    "equal/1/1": [
+      128,
+      128
+    ],
+    "dual/1/1/0": 256,
+    "dual/1/1/1": 256,
+    "mixed/1": [
+      512,
+      512
+    ],
+    "equal/2/0": [
+      128,
+      128
+    ],
+    "dual/2/0/0": 256,
+    "dual/2/0/1": 256,
+    "equal/2/1": [
+      128,
+      128
+    ],
+    "dual/2/1/0": 256,
+    "dual/2/1/1": 256,
+    "mixed/2": [
+      0,
+      1024
+    ],
+    "equal/3/0": [
+      128,
+      128
+    ],
+    "dual/3/0/0": 256,
+    "dual/3/0/1": 256,
+    "equal/3/1": [
+      128,
+      128
+    ],
+    "dual/3/1/0": 256,
+    "dual/3/1/1": 256,
+    "mixed/3": [
+      512,
+      512
+    ],
+    "ratio/0/1": [
+      32,
+      32
+    ],
+    "ratio/0/2": [
+      512,
+      256
+    ],
+    "ratio/1/1": [
+      32,
+      32
+    ],
+    "ratio/1/2": [
+      64,
+      32
+    ]
+  },
+  "goals": 95,
+  "missing": [],
+  "hits": {
+    "accepted/0/0/primary": 1077,
+    "accepted/0/0/secondary": 266,
+    "accepted/0/1/primary": 1060,
+    "accepted/0/1/secondary": 262,
+    "accepted/1/0/primary": 1891,
+    "accepted/1/0/secondary": 265,
+    "accepted/1/1/primary": 1228,
+    "accepted/1/1/secondary": 258,
+    "accepted/2/0/primary": 560,
+    "accepted/2/0/secondary": 263,
+    "accepted/2/1/primary": 1601,
+    "accepted/2/1/secondary": 261,
+    "accepted/3/0/primary": 1057,
+    "accepted/3/0/secondary": 262,
+    "accepted/3/1/primary": 1059,
+    "accepted/3/1/secondary": 263,
+    "active_reset": 4,
+    "blocked_high": 20,
+    "change/0/0": 12,
+    "change/0/1": 21,
+    "change/0/2": 16,
+    "change/0/3": 14,
+    "change/1/0": 3,
+    "change/1/1": 7,
+    "change/1/2": 10,
+    "change/1/3": 4,
+    "change/2/0": 5,
+    "change/2/1": 8,
+    "change/2/2": 4,
+    "change/2/3": 6,
+    "change/3/0": 4,
+    "change/3/1": 4,
+    "change/3/2": 6,
+    "change/3/3": 3,
+    "credit/0/0/0": 84,
+    "credit/0/0/1": 1599,
+    "credit/0/0/2": 534,
+    "credit/0/1/0": 60,
+    "credit/0/1/1": 1583,
+    "credit/0/1/2": 536,
+    "credit/1/0/0": 59,
+    "credit/1/0/1": 3237,
+    "credit/1/0/2": 540,
+    "credit/1/1/0": 84,
+    "credit/1/1/1": 1907,
+    "credit/1/1/2": 539,
+    "credit/2/0/0": 87,
+    "credit/2/0/1": 1087,
+    "credit/2/0/2": 1055,
+    "credit/2/1/0": 88,
+    "credit/2/1/1": 2111,
+    "credit/2/1/2": 31,
+    "credit/3/0/0": 41,
+    "credit/3/0/1": 1583,
+    "credit/3/0/2": 534,
+    "credit/3/1/0": 35,
+    "credit/3/1/1": 1568,
+    "credit/3/1/2": 538,
+    "dual/0/crossed": 261,
+    "dual/0/straight": 267,
+    "dual/1/crossed": 260,
+    "dual/1/straight": 263,
+    "dual/2/crossed": 259,
+    "dual/2/straight": 265,
+    "dual/3/crossed": 262,
+    "dual/3/straight": 263,
+    "dual_conflict": 10,
+    "end_visit": 555,
+    "input_collision": 24,
+    "interleave_vc": 124,
+    "low_only": 560,
+    "owner_gap": 84,
+    "partial_restart": 11,
+    "pause_locked": 13,
+    "prefer_high": 1036,
+    "reload": 581,
+    "restart_idle": 3,
+    "secondary_priority": 1,
+    "skip_blocked": 6,
+    "skip_empty": 6,
+    "starvation_window": 1,
+    "switch_locked": 34,
+    "tie/0/0": 260,
+    "tie/0/1": 257,
+    "tie/1/0": 1091,
+    "tie/1/1": 421,
+    "tie/2/0": 259,
+    "tie/2/1": 260,
+    "tie/3/0": 258,
+    "tie/3/1": 257,
+    "two_weighted": 523,
+    "weighted_tie/0/1": 576,
+    "weighted_tie/0/2": 515,
+    "weighted_tie/1/1": 354,
+    "weighted_tie/1/2": 67
+  },
+  "profile": [
+    2,
+    1,
+    2
+  ],
+  "code": {
+    "v_toggle": [
+      248,
+      260
+    ],
+    "v_line": [
+      20,
+      20
+    ],
+    "v_branch": [
+      22,
+      22
+    ]
+  },
+  "misses": [
+    [
+      "v_toggle",
+      "nf_v2_fifo.sv",
+      "14",
+      "rd[0]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_fifo.sv",
+      "14",
+      "wr[0]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_rr.sv",
+      "9",
+      "high[0]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_rr.sv",
+      "9",
+      "high[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[1]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[3]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[1]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[3]"
+    ]
+  ]
+}

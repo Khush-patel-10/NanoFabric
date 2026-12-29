@@ -10,7 +10,7 @@ module tb;
     reg        clk;
     reg        rst_n;
 
-    tt_um_nanofabric dut (
+    tt_um_nanofabric_v2 dut (
         .ui_in(ui_in),
         .uo_out(uo_out),
         .uio_in(uio_in),

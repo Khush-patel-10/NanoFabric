@@ -1,0 +1,36 @@
+{
+  "cycles": 1656,
+  "directed": 1212,
+  "random": {
+    "11": 237,
+    "29": 207
+  },
+  "bench": {
+    "threshold3_vc_grants": [
+      1,
+      1,
+      1,
+      0
+    ],
+    "mode0": [
+      128,
+      128
+    ],
+    "mode1": [
+      192,
+      64
+    ],
+    "mode2": [
+      0,
+      256
+    ],
+    "mode3": [
+      128,
+      128
+    ],
+    "dual_128_cycles": 256
+  },
+  "delivered": 1625,
+  "flushed": 16,
+  "packets": 1430
+}

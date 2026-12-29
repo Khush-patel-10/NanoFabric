@@ -1,0 +1,64 @@
+"""Ingress packet tagging, independent output reservations and token ownership."""
+from collections import deque
+from typing import NamedTuple
+from credit_model import CreditModel
+
+
+class Tag(NamedTuple):
+    bank: int
+    start: bool
+    last: bool
+    value: int
+
+
+class Model:
+    def __init__(self, vcs, depth, capacity):
+        self.vcs, self.depth = vcs, depth
+        self.ids = [(i, v) for i in range(2) for v in range(vcs)]
+        self.order = deque(self.ids)
+        self.q = {k: deque() for k in self.ids}
+        self.packet = {k: [] for k in self.ids}
+        self.pool = {2*d+v: CreditModel(capacity) for d, v in self.ids}
+        self.owner = {}
+
+    def schedule(self):
+        heads = {k: self.q[k][0] for k in self.order if self.q[k]}
+        eligible = []
+        for k, f in heads.items():
+            grantable = f.bank not in self.owner if f.start else self.owner.get(f.bank) == k
+            if grantable and self.pool[f.bank].free:
+                eligible.append(k)
+        # Enumerate compatible partners in service order, including no partner.
+        winners = []
+        if eligible:
+            a = eligible[0]
+            winners.append(a)
+            for b in eligible[1:]:
+                if a[0] != b[0] and heads[a].bank // 2 != heads[b].bank // 2:
+                    winners.append(b)
+                    break
+        return heads, eligible, winners
+
+    def advance(self, arrivals, winners, returns, cycle, latency):
+        sent = set()
+        for k in winners:
+            f = self.q[k].popleft()
+            sent.add(f.bank)
+            if f.last:
+                self.owner.pop(f.bank, None)
+            else:
+                self.owner[f.bank] = k
+        if winners:
+            self.order.rotate(-self.order.index(winners[0])-1)
+        for b, pool in self.pool.items():
+            # Filter a spurious pulse before the V1 token model sees a send.
+            pool.advance(b in sent, b in returns and bool(pool.in_flight),
+                         cycle, latency[b], False, False)
+        for k, data in arrivals.items():
+            pkt = self.packet[k]
+            pkt.append(data)
+            last = len(pkt) == 1 + pkt[0] % 4
+            self.q[k].append(Tag(2*(pkt[0]//4)+k[1], len(pkt)==1, last, data))
+            if last:
+                pkt.clear()
+            assert len(self.q[k]) <= self.depth

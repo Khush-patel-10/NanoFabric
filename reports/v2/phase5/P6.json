@@ -1,0 +1,41 @@
+{
+  "cycles": 1664,
+  "directed": 1220,
+  "random": {
+    "11": 237,
+    "29": 207
+  },
+  "bench": {
+    "threshold3_vc_grants": [
+      1,
+      1,
+      1,
+      0
+    ],
+    "mode0": [
+      128,
+      128
+    ],
+    "mode1": [
+      192,
+      64
+    ],
+    "mode2": [
+      0,
+      256
+    ],
+    "mode3": [
+      128,
+      128
+    ],
+    "dual_128_cycles": 256,
+    "extra_management_edges": 353,
+    "writes": 64,
+    "reads": 137,
+    "concurrent_returns": 1282,
+    "total_edges": 2017
+  },
+  "delivered": 1631,
+  "flushed": 16,
+  "packets": 1434
+}

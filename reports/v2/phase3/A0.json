@@ -1,0 +1,277 @@
+{
+  "arb": "A0",
+  "width": 2,
+  "wrr": 0,
+  "qos": 0,
+  "cycles": 8824,
+  "directed": 8389,
+  "random": {
+    "11": 237,
+    "29": 198
+  },
+  "accepted": 10690,
+  "delivered": 10630,
+  "flushed": 60,
+  "packets": 10437,
+  "bench": {
+    "equal/0/0": [
+      128,
+      128
+    ],
+    "dual/0/0/0": 256,
+    "dual/0/0/1": 256,
+    "equal/0/1": [
+      128,
+      128
+    ],
+    "dual/0/1/0": 256,
+    "dual/0/1/1": 256,
+    "mixed/0": [
+      512,
+      512
+    ],
+    "equal/1/0": [
+      128,
+      128
+    ],
+    "dual/1/0/0": 256,
+    "dual/1/0/1": 256,
+    "equal/1/1": [
+      128,
+      128
+    ],
+    "dual/1/1/0": 256,
+    "dual/1/1/1": 256,
+    "mixed/1": [
+      512,
+      512
+    ],
+    "equal/2/0": [
+      128,
+      128
+    ],
+    "dual/2/0/0": 256,
+    "dual/2/0/1": 256,
+    "equal/2/1": [
+      128,
+      128
+    ],
+    "dual/2/1/0": 256,
+    "dual/2/1/1": 256,
+    "mixed/2": [
+      512,
+      512
+    ],
+    "equal/3/0": [
+      128,
+      128
+    ],
+    "dual/3/0/0": 256,
+    "dual/3/0/1": 256,
+    "equal/3/1": [
+      128,
+      128
+    ],
+    "dual/3/1/0": 256,
+    "dual/3/1/1": 256,
+    "mixed/3": [
+      512,
+      512
+    ]
+  },
+  "goals": 80,
+  "missing": [],
+  "hits": {
+    "accepted/0/0/primary": 1071,
+    "accepted/0/0/secondary": 267,
+    "accepted/0/1/primary": 1059,
+    "accepted/0/1/secondary": 260,
+    "accepted/1/0/primary": 1057,
+    "accepted/1/0/secondary": 263,
+    "accepted/1/1/primary": 1064,
+    "accepted/1/1/secondary": 263,
+    "accepted/2/0/primary": 1077,
+    "accepted/2/0/secondary": 266,
+    "accepted/2/1/primary": 1083,
+    "accepted/2/1/secondary": 262,
+    "accepted/3/0/primary": 1053,
+    "accepted/3/0/secondary": 264,
+    "accepted/3/1/primary": 1058,
+    "accepted/3/1/secondary": 263,
+    "active_reset": 1,
+    "blocked_high": 29,
+    "change/0/0": 12,
+    "change/0/1": 15,
+    "change/0/2": 16,
+    "change/0/3": 13,
+    "change/1/0": 3,
+    "change/1/1": 4,
+    "change/1/2": 9,
+    "change/1/3": 4,
+    "change/2/0": 5,
+    "change/2/1": 8,
+    "change/2/2": 6,
+    "change/2/3": 6,
+    "change/3/0": 4,
+    "change/3/1": 3,
+    "change/3/2": 6,
+    "change/3/3": 3,
+    "credit/0/0/0": 94,
+    "credit/0/0/1": 1593,
+    "credit/0/0/2": 545,
+    "credit/0/1/0": 46,
+    "credit/0/1/1": 1572,
+    "credit/0/1/2": 535,
+    "credit/1/0/0": 65,
+    "credit/1/0/1": 1575,
+    "credit/1/0/2": 535,
+    "credit/1/1/0": 73,
+    "credit/1/1/1": 1589,
+    "credit/1/1/2": 535,
+    "credit/2/0/0": 88,
+    "credit/2/0/1": 1615,
+    "credit/2/0/2": 540,
+    "credit/2/1/0": 103,
+    "credit/2/1/1": 1619,
+    "credit/2/1/2": 544,
+    "credit/3/0/0": 42,
+    "credit/3/0/1": 1575,
+    "credit/3/0/2": 538,
+    "credit/3/1/0": 38,
+    "credit/3/1/1": 1574,
+    "credit/3/1/2": 536,
+    "dual/0/crossed": 258,
+    "dual/0/straight": 269,
+    "dual/1/crossed": 263,
+    "dual/1/straight": 263,
+    "dual/2/crossed": 266,
+    "dual/2/straight": 262,
+    "dual/3/crossed": 265,
+    "dual/3/straight": 262,
+    "dual_conflict": 17,
+    "input_collision": 35,
+    "interleave_vc": 113,
+    "owner_gap": 81,
+    "pause_locked": 14,
+    "switch_locked": 35,
+    "tie/0/0": 259,
+    "tie/0/1": 256,
+    "tie/1/0": 260,
+    "tie/1/1": 260,
+    "tie/2/0": 260,
+    "tie/2/1": 259,
+    "tie/3/0": 256,
+    "tie/3/1": 257
+  },
+  "profile": [
+    2,
+    1,
+    2
+  ],
+  "code": {
+    "v_toggle": [
+      251,
+      266
+    ],
+    "v_line": [
+      10,
+      10
+    ],
+    "v_branch": [
+      14,
+      14
+    ]
+  },
+  "misses": [
+    [
+      "v_toggle",
+      "nf_v2_fifo.sv",
+      "14",
+      "rd[0]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_fifo.sv",
+      "14",
+      "wr[0]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "64",
+      "qos"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "76",
+      "repeat_turn"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_rr.sv",
+      "4",
+      "qos"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_rr.sv",
+      "9",
+      "high[0]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_rr.sv",
+      "9",
+      "high[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[1]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[3]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[1]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[3]"
+    ]
+  ]
+}

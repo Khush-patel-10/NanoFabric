@@ -1,0 +1,9 @@
+fault,file,from,to,result,first assertion
+allocation,nf_v2_router.sv,(1-I)*V+VC,(1-I)*V+(1-VC),detected,"('data/tag', (2187, [None, (1, 1)], {1}, [(0, 0)], [(0, 0)]), {0: 0}, {0: 7})"
+release_on_gap,nf_v2_router.sv,active[PEER] && dest,active[PEER] && valid[PEER] && dest,detected,"('handshake', (2247, [(0, 0), (1, 5)], set(), [], []), 96, 32)"
+wrong_credit,nf_v2_router.sv,returns[K],returns[K^1],detected,"('credits', (6, [None, None], {0, 2}, [], []), 15)"
+duplicate_input,nf_v2_router.sv,!(|first[(q/V)*V+:V]),1'b1,detected,"('handshake', (2370, [(0, 3), (1, 0)], set(), [(0, 0), (0, 1), (1, 0)], [(0, 0)]), 208, 80)"
+fifo_bit,nf_v2_fifo.sv,mem[wr] <= data;,mem[wr] <= data ^ WIDTH'(1);,detected,"('data/tag', (5, (None, None), {0, 2}, [(0, 0), (1, 0)], [(0, 0), (1, 0)]), {0: 1, 2: 5}, {0: 0, 2: 4})"
+length,nf_v2_router.sv,remaining - 1'b1,remaining - LW'(2),detected,"('data/tag', (59, [(0, 5), (0, 1)], set(), [(1, 0), (0, 0)], [(1, 0), (0, 0)]), {0: 4, 2: 0}, {0: 0, 2: 4})"
+route,nf_v2_router.sv,saved : head[q][W-1],saved : ~head[q][W-1],detected,"('data/tag', (5, (None, None), {0, 2}, [(0, 0), (1, 0)], [(0, 0), (1, 0)]), {0: 4, 2: 0}, {0: 0, 2: 4})"
+unfair,nf_v2_router.sv,QW'((q+1)%N),QW'(0),detected,"('handshake', (905, [(0, 0), (0, 0)], set(), [(1, 0), (0, 0)], [(1, 0)]), 80, 96)"

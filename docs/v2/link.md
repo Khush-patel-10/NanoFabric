@@ -1,0 +1,104 @@
+# NanoFabric V2 GPIO and management protocol
+
+This specification supersedes the initial depths and management behavior in the Phase 1 proposal. The harness keeps the V1 directions, synchronous active-low reset, rising-edge clock and dedicated enable. Select the project and keep ena high. No extra pins. UIO OE = F0, unused lower UIO drivers zero. Drive before the rising edge and sample settled outputs **at** that edge. Values in tables are hexadecimal.
+
+| Lane j | Source symbol | Input operation | Destination symbol | Offer accepted | Output committed |
+|---|---|---|---|---|---|
+| 0 | UI[3:0] | UIO[1:0] | UO[3:0] | UIO[4] | UIO[6] |
+| 1 | UI[7:4] | UIO[3:2] | UO[7:4] | UIO[5] | UIO[7] |
+
+* Operation 01 offers a flit, 10 also returns one output-j VC0 token, 11 instead returns a VC1 token. Each offered or transmitted symbol is {VC, flit[2:0]}. 00 means no offer. Its symbol is then 00 followed by a two-bit independent return mask, bit v for VC v. Both returns on one lane require that lane idle. At most one per bank per edge. Defer excess tokens externally, fairly. A rejected offer **still returns** any indicated credit. Do not repeat a pulse on retry.
+* A source drives without waiting for ready. The response is acceptance for the offered VC only, zero absent an offer. Retain a rejected flit at that VC's head. The next cycle can try the other VC. Never reorder within a source VC. Output valid means an actual transmission. No downstream ready pin exists. Do not use invalid UO data. Incoming data never bypasses empty storage. No feedback from incoming offers or returns into arbitration.
+* VC0 only in single-VC builds. A VC1 offer is rejected and an absent bank's strobe ignored. Decode a simultaneous real-bank return independently. Malformed idle high bits suppress that lane's returns. When **both** ops are 00, UI[7:6] = 01/10/11 reserves an entire no-transfer, no-return, frozen cycle. The management commands below use this pause. At 00 normal idle masks still allow buffered output traffic. Idle the pins with zeros.
+* Per (source,VC), the first accepted word after reset or packet completion is {destination, payload length[1:0]}, then 0–3 opaque three-bit payloads. At most 4 flits or 9 payload bits. Reassemble independently per (output,VC). The switched non-final header reserves that bank until the switched final payload. A header-only packet does not retain ownership. Never infer boundaries from payload bits. No timeout or unilateral flush.
+* Reserve CREDIT_DEPTH downstream slots **per output VC**, independent of input FIFO_DEPTH. A pulse represents a slot freed for an earlier transmission. Initially all slots are free. A return at capacity is ignored even with a simultaneous send. A legal simultaneous return and send cancel. Zero cannot borrow the arriving token. Coordinate reset through at least one rising edge, suppress handshakes, abandon partial packets at both ends, cancel queued returns and reinitialize receiver space. A one-sided reset, mislabelled credit or missing payload cannot be repaired locally.
+
+## Phase 5 management
+
+Drive UIO[3:0] = 0 for every command. Sample reads on UO at the same rising edge. UIO[7:4] stays zero. These edges pause both directions, packet state, credits and age progression. Hold pending returns externally until normal traffic resumes. Nonzero lane operations always select the data protocol, even for command-like UI values.
+
+| UI hex | Effect on P6 |
+|---|---|
+| 40–4F | Stage packed weight bits 3:0. Starts or restarts a write. |
+| 50–5F | Stage packed weight bits 7:4 on the next edge. |
+| C0–DF | Commit the entire image on the next edge. Bits 4:2 set threshold 0–7 and 1:0 select RR, WRR, QoS or adaptive in order. |
+| 80 | Read active threshold and mode in bits 4:0. |
+| 81, 82 | Read packed weights low byte, high byte. Unused bits return zero. |
+| 90–9F, A0–AF | PMU access and reserved error status respectively. All unimplemented reads return zero. |
+
+A successful commit clears partial budgets and ages. The new policy governs the next data edge. The primary cursor and packet state survive. Synchronous reset cancels pending writes and sets all active bits to zero (RR, effective weights one, threshold zero). In adaptive mode threshold zero promotes all eligible heads immediately. Writes have no acknowledgment. Read back active registers to confirm. For example, 42 50 CD applies weights 3,1,1,1 and WRR with threshold three. Reads 80 and 81 then yield 0D and 02.
+
+Each queue q uses WEIGHT_WIDTH bits starting at q × WEIGHT_WIDTH, encoding weight minus one. Across profiles send ceil(NUM_INPUTS × NUM_VCS × WEIGHT_WIDTH / 4) consecutive nibbles, least significant first, using UI = 40 hex + 16 × index + nibble. Commit uses UI = C0 hex + 4 × threshold + mode. The configurable wrapper supports AGE_WIDTH 1–4. Padding must be zero. A read, traffic edge, invalid index, unsupported mode (including single-VC QoS), invalid padding or premature commit discards an unfinished write without changing live policy. Disabled weight or aging fields read zero. ENABLE_CONFIG=0 fixes RR and disables policy access. PMU access is independent.
+
+## Phase 6 performance monitoring
+
+Use the same management timing and UIO[3:0] = 0. Reads return the pre-edge value on UO. All management commands pause traffic, suppress returns and exclude that edge from counting. Each enabled data edge counts once, including idle and stalled edges. A frozen PMU holds counts while traffic can continue. Freeze before reading multiple bytes, then resume. Clear or reset invalidates the snapshot.
+
+| UI hex | Operation |
+|---|---|
+| 90 | Read enabled bit 0 and sticky cycle, event 0, event 1 overflow bits 1, 2, 3 |
+| 91 | Read event IDs in bits 2:0 and 5:3 |
+| 92, 93 | Enable or resume, freeze respectively |
+| 94 | Clear counts and overflow flags, preserving enable and selection |
+| 95 | Arm the next edge for selector write |
+| 96–98 | Cycle count, least significant byte first |
+| 99–9B | Event counter 0, least significant byte first |
+| 9C–9E | Event counter 1, least significant byte first |
+| 9F | Reserved, returns zero |
+
+Follow 95 immediately with C0 hex OR (event1 << 3) OR event0. This sets both selectors without clearing totals. For example, 95 C8 selects flits and completions. Other edges cancel the pending selection and perform their own normal operation. A PMU access cancels incomplete policy staging, so a selector payload cannot commit policy. Freeze, select, clear and resume for a new interval.
+
+| ID | Increment per enabled data edge |
+|---|---|
+| 0 | Flits transmitted, 0–2 |
+| 1 | Packets completed, 0–2 including header-only packets |
+| 2 | One if any eligible head loses arbitration |
+| 3 | One if any buffered head remains unserved |
+| 4 | One if any buffered head targets an empty credit pool, even during an ownership conflict |
+| 5, 6 | Flits transmitted on VC0 or VC1 respectively, 0–2 |
+| 7 | Reserved for protocol errors, always zero |
+
+Events can overlap. All counts wrap modulo 2^width. Each overflow flag stays high until clear or reset, so it cannot distinguish multiple wraps. Synchronous reset disables counting and clears selectors, pending selection, counts and flags. ENABLE_PMU defaults on. The wrapper accepts one or two event counters with a shared event width and an independent cycle width, each 1–24 bits (default 8). Missing counters and unused bytes read zero. ENABLE_PMU=0 removes the block and leaves PMU commands as pauses with zero response.
+
+## Edge trace, dual VC with both depths one
+
+UIO columns show only the respective driven nibble. UO uses zero for inactive lanes here. Operations are evaluated against state just before the edge.
+
+| Edge | UI | UIO in | UO | UIO out high | Effect |
+|---|---|---|---|---|---|
+| 0 | 00 | 0 | 00 | 0 | Reset low, then release |
+| 1 | 41 | 5 | 00 | 3 | Both VC0 headers accepted, no bypass |
+| 2 | 5A | 5 | 41 | F | Both transmit, output 0 VC0 locks, output 1 VC0 completes. Accept VC1 on input 0 and replace input 1 VC0 |
+| 3 | 16 | 2 | 0A | 5 | Output 0 VC1 acquires while VC0 waits. Accept VC0 payload 6. Return both VC0 tokens |
+| 4 | 7B | 7 | 56 | F | VC0 tail releases output 0, header 5 locks output 1. Replace both queues. Return output 0 VC1 |
+| 5 | 11 | 0 | 0B | 4 | VC1 payload B, both VC0 tokens returned. Output 1 still waits |
+| 6 | 0C | 3 | 70 | 9 | Output 1 tail releases. Accept input 0 VC1 tail C and return VC1 token |
+| 7 | C6 | 0 | 00 | 0 | Commit without staging ignored, C stays buffered |
+| 8 | 91 | 0 | 00 | 0 | Reset event selectors read as zero |
+| 9 | 00 | 0 | 0C | 4 | VC1 tail releases |
+| 10 | 12 | 0 | 00 | 0 | Restore the last outstanding slots |
+
+## Edge trace, single VC, both depths one
+
+After coordinated reset, input 0 offers a stream of zero headers. Input 1 stays idle.
+
+| Edge | UI | UIO in | UIO out high | Effect |
+|---|---|---|---|---|
+| 1 | 00 | 1 | 1 | Accept into empty queue |
+| 2 | 00 | 1 | 5 | Send and replace a full depth-one FIFO |
+| 3 | 00 | 2 | 0 | At zero credit, return succeeds and offer stalls |
+| 4 | 00 | 1 | 5 | Retry succeeds, old head sent |
+| 5 | 08 | 1 | 0 | Unsupported VC1 offer rejected, bank empty |
+| 6 | 00 | 0 | 0 | Assert reset low. Discard the buffered header and all old obligations |
+
+## Bandwidth and host
+
+At 50 MHz the link ceiling is 50 Mflit/s per lane, 150 Mbit/s of raw flit data or 200 Mbit/s with tags. Two lanes double these rates. Maximum-length packets carry 112.5 Mbit/s payload per lane, before stalls. V1 carried 175 Mbit/s for its longest packets. A management cycle displaces up to two sends and two accepts. With returns L≥1 clocks after transmission, an isolated bank sustains at most min(1, CREDIT_DEPTH/(L+1)) flits/clock. Alternating independent banks can hide that delay. A depth-one FIFO permits replacement every clock, but cannot absorb bursts while full.
+
+Use an FPGA with common clock, compatible logic levels and independent pending-token queues. Start slow. Drive on the falling edge if board timing allows, capture at the next rising edge, and honor setup/hold plus harness delays. A microcontroller can single-step a shared clock. Log accepted tags, payloads, cycle numbers, returns and reset epochs for Python replay. Sweep congestion, alternate VCs and compare per-bank latency, fairness, throughput and packet integrity. Never wire combinational credit feedback. No FPGA implementation in Phase 2.
+
+## Parameter boundary
+
+Core and TT implementation support exactly 2 inputs, 2 outputs, 3-bit flits, 1 or 2 VCs and independently selected FIFO and credit depths in {1,2,3,4,8}. P6 default (2 VCs,1,2). Fixed four-bit TT symbols even with a single VC. The 50 possible depth/VC tuples are the design domain, not a claim of regression for every tuple.
+
+The pre-RTL check in verification/unit/v2/link.py enumerates all valid transactions and compares the inverse classification over all 4096 pin patterns per mode. There are 324 or 2704 data codes, 64 each stage/read/commit and 3580 or 1200 invalid patterns. This counts syntax separately from current token legality.

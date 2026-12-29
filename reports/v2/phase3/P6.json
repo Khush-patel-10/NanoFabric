@@ -1,0 +1,388 @@
+{
+  "cycles": 2044,
+  "directed": 1285,
+  "random": {
+    "11": 392,
+    "29": 367
+  },
+  "accepted": 1227,
+  "delivered": 1224,
+  "flushed": 3,
+  "packets": 822,
+  "max_losses": 2,
+  "bench": {
+    "fixed": {
+      "flits": 256,
+      "cycles": 128,
+      "credit_stall_cycles": 0
+    },
+    "striped": {
+      "flits": 256,
+      "cycles": 128,
+      "credit_stall_cycles": 0
+    }
+  },
+  "hol_progress": true,
+  "goals": 79,
+  "missing": [],
+  "hits": {
+    "fill/0/0/0": 779,
+    "fill/0/1/0": 1065,
+    "fill/1/0/0": 797,
+    "fill/1/1/0": 1086,
+    "free/0/0/2": 687,
+    "free/0/1/2": 955,
+    "free/1/0/2": 1050,
+    "free/1/1/2": 1181,
+    "pause": 3,
+    "fill/0/0/1": 1249,
+    "fill/1/0/1": 1231,
+    "straight": 358,
+    "excess": 2,
+    "winner/0/0": 386,
+    "packet/0/0/0/0": 223,
+    "winner/1/0": 372,
+    "packet/1/0/1/0": 198,
+    "free/0/0/1": 525,
+    "free/1/0/1": 401,
+    "consecutive": 483,
+    "fill/0/1/1": 963,
+    "winner/0/1": 241,
+    "packet/0/1/0/0": 88,
+    "two_returns": 6,
+    "free/0/1/1": 341,
+    "contend": 122,
+    "packet_lock": 676,
+    "empty_lock": 164,
+    "blocked": 1066,
+    "reset_active": 1,
+    "replace": 712,
+    "active_return": 748,
+    "send_return": 561,
+    "packet/0/0/0/1": 8,
+    "packet/1/0/1/1": 4,
+    "packet/1/0/1/2": 7,
+    "packet/0/0/0/2": 8,
+    "packet/1/0/1/3": 11,
+    "packet/0/0/0/3": 17,
+    "fill/1/1/1": 942,
+    "winner/1/1": 225,
+    "packet/1/1/1/0": 68,
+    "free/1/1/1": 294,
+    "packet/1/1/1/1": 9,
+    "packet/0/1/0/1": 7,
+    "packet/0/1/0/2": 5,
+    "packet/1/1/1/2": 5,
+    "packet/0/1/0/3": 19,
+    "packet/1/1/1/3": 11,
+    "cross": 38,
+    "packet/1/0/0/0": 21,
+    "packet/0/0/1/0": 5,
+    "packet/1/0/0/1": 8,
+    "packet/0/0/1/1": 6,
+    "packet/0/0/1/2": 7,
+    "packet/1/0/0/2": 8,
+    "packet/0/0/1/3": 4,
+    "packet/1/0/0/3": 10,
+    "packet/0/1/1/0": 7,
+    "packet/1/1/0/0": 23,
+    "packet/0/1/1/1": 7,
+    "packet/1/1/0/1": 7,
+    "packet/1/1/0/2": 9,
+    "packet/0/1/1/2": 5,
+    "packet/1/1/0/3": 4,
+    "packet/0/1/1/3": 3,
+    "backpressure": 1335,
+    "credit_stall": 2349,
+    "free/0/0/0": 816,
+    "free/1/0/0": 577,
+    "recover": 281,
+    "retry": 274,
+    "free/0/1/0": 732,
+    "free/1/1/0": 553,
+    "tail_wait": 275,
+    "hol": 160,
+    "isolate": 177,
+    "interleave": 173,
+    "input_conflict": 22
+  },
+  "profile": [
+    2,
+    1,
+    2
+  ],
+  "code": {
+    "v_toggle": [
+      231,
+      268
+    ],
+    "v_line": [
+      18,
+      20
+    ],
+    "v_branch": [
+      18,
+      22
+    ]
+  },
+  "misses": [
+    [
+      "v_toggle",
+      "nf_v2_fifo.sv",
+      "14",
+      "rd[0]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_fifo.sv",
+      "14",
+      "wr[0]"
+    ],
+    [
+      "v_line",
+      "nf_v2_router.sv",
+      "121",
+      "elsif"
+    ],
+    [
+      "v_branch",
+      "nf_v2_router.sv",
+      "124",
+      "if"
+    ],
+    [
+      "v_branch",
+      "nf_v2_router.sv",
+      "124",
+      "else"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "4",
+      "cfg_mode[0]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "4",
+      "cfg_mode[1]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "5",
+      "cfg_weights[0]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "5",
+      "cfg_weights[1]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "5",
+      "cfg_weights[2]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "5",
+      "cfg_weights[3]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "5",
+      "cfg_weights[4]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "5",
+      "cfg_weights[5]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "5",
+      "cfg_weights[6]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "5",
+      "cfg_weights[7]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "6",
+      "cfg_restart"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "64",
+      "qos"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_router.sv",
+      "77",
+      "repeat_turn"
+    ],
+    [
+      "v_line",
+      "nf_v2_router.sv",
+      "91",
+      "elsif"
+    ],
+    [
+      "v_branch",
+      "nf_v2_router.sv",
+      "92",
+      "if"
+    ],
+    [
+      "v_branch",
+      "nf_v2_router.sv",
+      "92",
+      "else"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_rr.sv",
+      "4",
+      "qos"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_rr.sv",
+      "9",
+      "high[0]"
+    ],
+    [
+      "v_toggle",
+      "nf_v2_rr.sv",
+      "9",
+      "high[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[1]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_out[3]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[1]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "10",
+      "uio_oe[3]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "14",
+      "cfg_mode[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "14",
+      "cfg_mode[1]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "15",
+      "cfg_weights[0]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "15",
+      "cfg_weights[1]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "15",
+      "cfg_weights[2]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "15",
+      "cfg_weights[3]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "15",
+      "cfg_weights[4]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "15",
+      "cfg_weights[5]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "15",
+      "cfg_weights[6]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "15",
+      "cfg_weights[7]"
+    ],
+    [
+      "v_toggle",
+      "tt_um_nanofabric_v2.sv",
+      "16",
+      "cfg_restart"
+    ]
+  ]
+}
