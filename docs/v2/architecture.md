@@ -36,6 +36,16 @@ Full-bank returns are filtered before debit. Both FIFO and credit depths can be 
 
 The [PMU](link.md#phase-6-performance-monitoring) taps pre-edge queue state, accepted pops, credit availability and packet context. A common vector carries eight two-bit increments. The two counters select independently, including the same source. The low bit toggles on one event and either a carry or two events increments the upper bits. Freezing all counters avoids snapshot registers. Management uses the existing pause path. Counter state has no feedback to arbitration or credits.
 
+### Phase 7A and proposed 7B
+
+[Error reporting](link.md#phase-7a-error-reporting) observes the existing packet contexts, grants, token pools and command sequencers. Status is passive. Checks cannot infer a lost payload or a host returning a token for the wrong non-full bank.
+
+Consider the following only after the Phase 7A physical review. No 7B controls are implemented.
+
+* ENABLE_QOS_MAP would select VC0 high, VC1 high (default) or equal priority with RR ties at an atomic policy commit. Retain packet context.
+* ENABLE_VC_MODE would accept a coordinated change only with ingress stopped, all FIFOs empty, no packet owners, all credits restored and the endpoint ready. Reject busy requests with visible unchanged mode and retry after draining. Reject VC1 offers while single. Never discard or synthesize credit state.
+* ENABLE_CREDIT_WATCHDOG would generate saturating per-bank timers of parameterized width. Count unpaused edges with queued demand and zero credits. A programmable nonzero threshold raises a sticky timeout once on crossing, eligible for PMU counting. Zero disables. Reset elapsed time on credit recovery or loss of demand. No packet or token intervention.
+
 ## Phase 1 design rationale and candidate policies (historical)
 
 See [baseline measurements](baseline-and-area.md) and the [verification plan](verification.md).

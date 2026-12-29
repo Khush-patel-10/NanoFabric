@@ -5,7 +5,8 @@ module nf_v2_pmu #(
     input wire clk, rst_n, pause,
     input wire [7:0] command,
     input wire [15:0] events,
-    output logic [7:0] read_data
+    output logic [7:0] read_data,
+    output logic armed
 );
     if (CYCLE_CNT_WIDTH < 1 || CYCLE_CNT_WIDTH > 24 ||
         EVENT_CNT_WIDTH < 1 || EVENT_CNT_WIDTH > 24 ||
@@ -13,7 +14,7 @@ module nf_v2_pmu #(
         initial $fatal(1, "PMU counter geometry exceeds GPIO map");
     end
 
-    logic enabled, armed;
+    logic enabled;
     logic [3*NUM_EVENT_CNTS-1:0] selects;
     wire access = pause && command[7:4] == 4'h9;
     wire [3:0] addr = command[3:0];
@@ -40,14 +41,18 @@ module nf_v2_pmu #(
         logic [W-1:0] value;
         logic wrapped;
         wire [1:0] increment;
+        wire measure;
         if (k == 0) begin : cycles
             assign increment = 1;
+            assign measure = count;
         end else begin : event_count
             wire [2:0] sel = selects[3*(k-1)+:3];
             assign increment = events[{sel,1'b0}+:2];
+            // Selector 7 observes faults even on management edges.
+            assign measure = count || (enabled && (&sel));
         end
         // Increment by zero while frozen. Only a single carry can reach bit 1.
-        wire [1:0] step = increment & {2{count}};
+        wire [1:0] step = increment & {2{measure}};
         wire carry = step[1] | (step[0] & value[0]);
         wire [W:0] sum;
         assign sum[0] = value[0] ^ step[0];

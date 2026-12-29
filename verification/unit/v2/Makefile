@@ -12,7 +12,10 @@ ifneq ($(ARB),Adaptive)
 COMPILE_ARGS += -GENABLE_ADAPTIVE=1\'b0
 endif
 endif
-export RUNTIME PMU
+export RUNTIME PMU NF_ERROR
+ifneq ($(NF_ERROR),1)
+COMPILE_ARGS += -GENABLE_ERROR=1\'b0
+endif
 ifeq ($(PMU),wide)
 COMPILE_ARGS += -GCYCLE_CNT_WIDTH=17 -GEVENT_CNT_WIDTH=18
 else ifeq ($(PMU),)

@@ -52,7 +52,14 @@ class Monitor:
                 await self.link.edge(0x96+3*j+byte,(value>>(8*byte))&255)
         self.checks += 1
 
-    async def exercise(self,tick):
+    def fault(self):
+        if self.enabled:
+            for i,sel in enumerate(self.ids,1):
+                if sel==7:
+                    self.values[i] += 1
+                    self.seen[7].add(1)
+
+    async def exercise(self,tick,errors=False):
         await tick(reset=True)
         await tick()
         await self.check()
@@ -89,8 +96,13 @@ class Monitor:
         await self.check()
         # A read aborts a selector prefix. A following payload is ignored.
         await self.link.edge(0x95)
+        if errors:
+            await self.link.edge(0x91,4 | (7<<3))
+            self.fault()
         await self.check()
         await self.link.edge(0xff)
+        if errors:
+            self.fault()
         await self.check()
         await tick(reset=True)
         await self.check()

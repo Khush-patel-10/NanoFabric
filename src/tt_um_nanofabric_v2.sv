@@ -1,5 +1,5 @@
 module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH = 3, NUM_VCS = 2, FIFO_DEPTH = 1, CREDIT_DEPTH = 2, WEIGHT_WIDTH = 2, AGE_WIDTH = 3, parameter bit ENABLE_WRR = 1, ENABLE_QOS = 1, ENABLE_AGING = 1, ENABLE_ADAPTIVE = 1,
-    parameter bit ENABLE_CONFIG = 1, ENABLE_PMU = 1,
+    parameter bit ENABLE_CONFIG = 1, ENABLE_PMU = 1, ENABLE_ERROR = 1,
     parameter int CYCLE_CNT_WIDTH = 8, EVENT_CNT_WIDTH = 8, NUM_EVENT_CNTS = 2
 ) (
 `ifdef NF_V2_EVAL
@@ -15,21 +15,29 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
 );
     wire pause = !(|uio_in[3:0]) && |ui_in[7:6];
     wire [7:0] data_out, read_data, pmu_data;
-    wire [15:0] pmu_events;
+    wire [13:0] pmu_events;
+    wire [7:0] error_data;
+    wire credit_fault, allocation_fault, malformed, unsupported, armed, error_event;
+    wire [1:0] invalid_vc;
+    wire payload = pause && ui_in[7:6] == 2'b11;
     if (ENABLE_PMU) begin : monitoring
         nf_v2_pmu #(.CYCLE_CNT_WIDTH(CYCLE_CNT_WIDTH), .EVENT_CNT_WIDTH(EVENT_CNT_WIDTH),
                     .NUM_EVENT_CNTS(NUM_EVENT_CNTS)) pmu (
-            .clk, .rst_n, .pause, .command(ui_in), .events(pmu_events), .read_data(pmu_data)
+            .clk, .rst_n, .pause, .command(ui_in), .events({1'b0,error_event,pmu_events}),
+            .armed, .read_data(pmu_data)
         );
     end else begin : no_monitoring
         wire _unused = &{1'b0, pmu_events, CYCLE_CNT_WIDTH, EVENT_CNT_WIDTH, NUM_EVENT_CNTS};
         assign pmu_data = '0;
+        assign armed = 1'b0;
     end
     // The masked crossbar produces zero whenever management suppresses grants.
-    assign uo_out = read_data | pmu_data | data_out;
+    assign uo_out = read_data | pmu_data | error_data | data_out;
 `ifdef NF_V2_EVAL
     wire _unused_config = &{1'b0, ENABLE_CONFIG};
     assign read_data = '0;
+    assign malformed = 1'b0;
+    assign unsupported = 1'b0;
 `else
     wire [1:0] cfg_mode;
     wire [AGE_WIDTH-1:0] cfg_threshold;
@@ -42,7 +50,8 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
             .ENABLE_AGING(ENABLE_AGING), .ENABLE_ADAPTIVE(ENABLE_ADAPTIVE)) policy (
             .clk, .rst_n, .pause, .command(ui_in), .read_data,
             .mode(cfg_mode), .threshold(cfg_threshold),
-            .weights(cfg_weights), .restart(cfg_restart)
+            .weights(cfg_weights), .restart(cfg_restart), .selector_armed(armed),
+            .malformed, .unsupported
         );
     end else begin : fixed_rr
         assign cfg_mode = '0;
@@ -50,6 +59,8 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
         assign cfg_weights = '0;
         assign cfg_restart = 1'b0;
         assign read_data = '0;
+        assign malformed = 1'b0;
+        assign unsupported = pause && (ui_in[7:6] == 2'b01 || (payload && !armed));
     end
 `endif
     wire _unused = &{1'b0, ena, uio_in[7:4]};
@@ -63,12 +74,37 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
         wire [3:0] symbol = ui_in[4*i+:4];
         assign in_valid[i] = |op;
         assign {in_vc[i], in_data[3*i+:3]} = symbol;
+        assign invalid_vc[i] = NUM_VCS == 1 && !pause &&
+            ((in_valid[i] && in_vc[i]) || op == 3 || (op == 0 && symbol[3:2] == 0 && symbol[1]));
         for (genvar v=0; v<NUM_VCS; v++) begin : bank
             assign returns[i*NUM_VCS+v] = (op == 0) ?
                 (!(|symbol[3:2]) && symbol[v]) : op == 2'(2+v);
         end
         assign data_out[4*i+:4] = {out_vc[i], out_data[3*i+:3]};
     end
+    if (ENABLE_ERROR) begin : errors
+        wire clear = pause && ui_in == 8'ha1;
+        wire bad_read = pause && ui_in[7:6] == 2'b10 &&
+                        !((ENABLE_CONFIG && ui_in <= 8'h82) ||
+                          (ENABLE_PMU && ui_in[5:4] == 1 &&
+                           ui_in[3:0] <= (NUM_EVENT_CNTS == 2 ? 4'he : 4'hb)) ||
+                          ui_in[5:1] == 5'h10);
+        wire [4:0] faults = {allocation_fault, |invalid_vc, unsupported || bad_read,
+                             malformed || (armed && !payload), credit_fault};
+        logic [4:0] sticky;
+        always_ff @(posedge clk) begin
+            if (!rst_n) sticky <= '0;
+            else sticky <= (clear ? 5'b0 : sticky) | faults;
+        end
+        assign error_event = |faults;
+        assign error_data = rst_n && pause && ui_in == 8'ha0 ? {3'b0,sticky} : '0;
+    end else begin : no_errors
+        wire _unused_errors = &{1'b0,credit_fault,allocation_fault,invalid_vc,
+                                malformed,unsupported,payload,armed};
+        assign error_data = '0;
+        assign error_event = 1'b0;
+    end
+    wire _unused_event = &{1'b0,error_event};
     nf_v2_router #(.NUM_INPUTS(NUM_INPUTS), .NUM_OUTPUTS(NUM_OUTPUTS),
         .FLIT_WIDTH(FLIT_WIDTH), .NUM_VCS(NUM_VCS), .FIFO_DEPTH(FIFO_DEPTH),
         .CREDIT_DEPTH(CREDIT_DEPTH), .WEIGHT_WIDTH(WEIGHT_WIDTH),
@@ -78,6 +114,6 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
         .cfg_mode, .cfg_weights, .cfg_threshold, .cfg_restart,
         .clk, .rst_n, .pause, .in_data, .in_valid, .in_vc,
         .in_accept(uio_out[5:4]), .returns, .out_valid(uio_out[7:6]),
-        .out_vc, .out_data, .pmu_events
+        .out_vc, .out_data, .pmu_events, .credit_fault, .allocation_fault
     );
 endmodule

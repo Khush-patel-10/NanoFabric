@@ -37,7 +37,7 @@ class ConfigLink:
         if self.writes%2:
             await self.check(control,packed)
 
-    async def directed(self,tick):
+    async def directed(self,tick,errors=False):
         await tick(reset=True)
         await self.check(0,0)
         await tick(config=(1,(2,3,4,1),5))
@@ -53,7 +53,7 @@ class ConfigLink:
         await self.edge(0x81,0x39)  # staged data invisible, read aborts
         await self.edge(0xc3)
         for addr in (3,16,32,63):
-            await self.edge(0x80|addr)
+            await self.edge(0x80|addr, 6 if errors and addr==32 else 0)
         await self.check(0x15,0x39)
         await self.edge(0x4e)
         await tick((0,2),(1,4))  # normal traffic aborts partial update

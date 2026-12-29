@@ -10,7 +10,8 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
     input logic [NUM_OUTPUTS*NUM_VCS-1:0] returns,
     output logic [NUM_OUTPUTS-1:0] out_valid, out_vc,
     output logic [NUM_OUTPUTS*FLIT_WIDTH-1:0] out_data,
-    output wire [15:0] pmu_events
+    output wire [13:0] pmu_events,
+    output wire credit_fault, allocation_fault
 );
     localparam int V = NUM_VCS, W = FLIT_WIDTH;
     localparam int N = NUM_INPUTS*V, B = NUM_OUTPUTS*V;
@@ -30,6 +31,9 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
     logic [W-1:0] head [0:N-1];
     logic [QW-1:0] cursor;
     logic [B-1:0] available, debit, reserve_credit;
+    wire [B-1:0] excess;
+    wire [V-1:0] double_owner;
+    wire [NUM_INPUTS-1:0] double_grant;
     logic [N-1:0] urgent, congested, spare;
     wire [N-1:0] last, credited;
     wire [NUM_INPUTS-1:0] completed, vc0_sent, vc1_sent;
@@ -99,6 +103,13 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
     nf_v2_rr #(.N(N)) secondary_rr (.requests(compatible), .urgent, .congested, .spare,
                                    .cursor(secondary_cursor), .winner(second));
     assign pop = first | second;
+    // Ownership persists across empty FIFO gaps. Contending headers are legal.
+    for (genvar v=0; v<V; v++) begin : ownership_check
+        assign double_owner[v] = active[v] && active[V+v] && dest[v] == dest[V+v];
+    end
+    assign allocation_fault = (|double_owner) || (|double_grant)
+                            || (|(second & (first_dest ? dest : ~dest)));
+    assign credit_fault = |excess;
 
     // Only primary service spends primary quota. The cursor identifies the current
     // turn, so a skipped owner needs no separate ID or per-queue debt.
@@ -162,6 +173,7 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
     end
 
     for (genvar i=0; i<NUM_INPUTS; i++) begin : input_port
+        assign double_grant[i] = (|first[i*V+:V]) && (|second[i*V+:V]);
         assign in_accept[i] = |accepted[i*V+:V];
         assign completed[i] = |(pop[i*V+:V] & last[i*V+:V]);
         assign vc0_sent[i] = pop[i*V];
@@ -183,6 +195,7 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
             localparam int K = d*V+v;
             logic [CW-1:0] free_count;
             wire give = run && returns[K] && free_count != CW'(CREDIT_DEPTH);
+            assign excess[K] = run && returns[K] && free_count == CW'(CREDIT_DEPTH);
             assign debit[K] = hits[v] || hits[V+v];
             assign available[K] = |free_count;
             assign reserve_credit[K] = CREDIT_DEPTH > 1 && free_count > CW'(1);
@@ -197,7 +210,7 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
     function automatic [1:0] count_pair(input logic [1:0] pair);
         count_pair = {&pair, ^pair};
     endfunction
-    assign pmu_events = {2'b00, count_pair(vc1_sent), count_pair(vc0_sent),
+    assign pmu_events = {count_pair(vc1_sent), count_pair(vc0_sent),
                          1'b0, |(valid & ~credited),
                          1'b0, |(valid & ~pop),
                          1'b0, |(eligible & ~pop),

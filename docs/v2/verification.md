@@ -10,6 +10,8 @@ Phase 5 uses `python3 scripts/v2/phase5.py` and `python3 scripts/v2/phase5.py --
 
 Phase 6 uses `python3 scripts/v2/phase6.py` for [P6](../../reports/v2/phase6/P6.json), `--wide` for [three-byte readback](../../reports/v2/phase6/wide.json) and `--synth` for the [actual wrapper](../../reports/v2/phase6/P6_pmu_tt_um_nanofabric_v2.txt). The oracle uses packet tags and token pools, accumulates unbounded counts and checks modulo values and sticky flags over GPIO. P6 passed 27 register checks across directed and randomized traffic (seeds 11 and 29). The 17/18-bit test held two header-only streams with one credit returned per port per cycle and read the frozen snapshot twice. The disabled build retained 81 FF. The optimized enabled build added 35 FF and 3,797.27 µm² relative to Phase 5. ABC delay excludes routing.
 
+Phase 7A uses `python3 scripts/v2/phase7a.py` ([P6](../../reports/v2/phase7a/P6.json)), `--single` ([invalid VC](../../reports/v2/phase7a/single.json)) and `--synth` ([mapping](../../reports/v2/phase7a/P6_errors_tt_um_nanofabric_v2.txt)). Faults use GPIO except for a verification-only deposit of conflicting ownership into two packet contexts. The legal traffic and credit ledger checks use seeds 11 and 29. The submission smoke test checks zero sticky flags through all four modes, then injects an unsupported command and checks both PMU counters and clear.
+
 The sections below record the original multi-phase plan.
 
 ## Reuse boundaries

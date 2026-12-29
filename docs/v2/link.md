@@ -24,7 +24,7 @@ Drive UIO[3:0] = 0 for every command. Sample reads on UO at the same rising edge
 | C0–DF | Commit the entire image on the next edge. Bits 4:2 set threshold 0–7 and 1:0 select RR, WRR, QoS or adaptive in order. |
 | 80 | Read active threshold and mode in bits 4:0. |
 | 81, 82 | Read packed weights low byte, high byte. Unused bits return zero. |
-| 90–9F, A0–AF | PMU access and reserved error status respectively. All unimplemented reads return zero. |
+| 90–9F, A0–AF | PMU and error access respectively. All unimplemented reads return zero. |
 
 A successful commit clears partial budgets and ages. The new policy governs the next data edge. The primary cursor and packet state survive. Synchronous reset cancels pending writes and sets all active bits to zero (RR, effective weights one, threshold zero). In adaptive mode threshold zero promotes all eligible heads immediately. Writes have no acknowledgment. Read back active registers to confirm. For example, 42 50 CD applies weights 3,1,1,1 and WRR with threshold three. Reads 80 and 81 then yield 0D and 02.
 
@@ -32,7 +32,7 @@ Each queue q uses WEIGHT_WIDTH bits starting at q × WEIGHT_WIDTH, encoding weig
 
 ## Phase 6 performance monitoring
 
-Use the same management timing and UIO[3:0] = 0. Reads return the pre-edge value on UO. All management commands pause traffic, suppress returns and exclude that edge from counting. Each enabled data edge counts once, including idle and stalled edges. A frozen PMU holds counts while traffic can continue. Freeze before reading multiple bytes, then resume. Clear or reset invalidates the snapshot.
+Use the same management timing and UIO[3:0] = 0. Reads return the pre-edge value on UO. All management commands pause traffic, suppress returns and exclude that edge from cycle and traffic counts. Each enabled data edge counts once, including idle and stalled edges. A frozen PMU holds counts while traffic can continue. Freeze before reading multiple bytes, then resume. Clear or reset invalidates the snapshot.
 
 | UI hex | Operation |
 |---|---|
@@ -56,9 +56,24 @@ Follow 95 immediately with C0 hex OR (event1 << 3) OR event0. This sets both sel
 | 3 | One if any buffered head remains unserved |
 | 4 | One if any buffered head targets an empty credit pool, even during an ownership conflict |
 | 5, 6 | Flits transmitted on VC0 or VC1 respectively, 0–2 |
-| 7 | Reserved for protocol errors, always zero |
+| 7 | One per edge with any protocol error, including management edges |
 
 Events can overlap. All counts wrap modulo 2^width. Each overflow flag stays high until clear or reset, so it cannot distinguish multiple wraps. Synchronous reset disables counting and clears selectors, pending selection, counts and flags. ENABLE_PMU defaults on. The wrapper accepts one or two event counters with a shared event width and an independent cycle width, each 1–24 bits (default 8). Missing counters and unused bytes read zero. ENABLE_PMU=0 removes the block and leaves PMU commands as pauses with zero response.
+
+## Phase 7A error reporting
+
+With UIO[3:0] zero, A0 reads the pre-edge sticky status on UO and A1 clears it. A2–AF are unsupported. Synchronous reset clears all bits. On a clear edge each newly detected fault remains set. Reads also terminate incomplete writes, so a new fault may appear on the next read.
+
+| Bit | Condition |
+|---|---|
+| 0 | A return targets a bank already full before this edge, including a concurrent send. The receiver can only return an earlier debit. |
+| 1 | Bad policy staging order or padding, premature commit, interrupted policy staging or missing PMU payload. Index zero is a legal restart. |
+| 2 | Unknown address, unavailable command or complete policy selecting a disabled mode |
+| 3 | Single-VC build only. VC1 offered or its credit strobed. Both tags are valid in P6. |
+| 4 | Two active peers reserve one bank or the two switch grants share a physical input or output |
+| 7:5 | Zero |
+
+The PMU counts a faulty edge once even if several flags assert. A persistent condition counts on each observed edge. Repeated faults remain countable with sticky status already set. Enable and freeze apply, and PMU clear (94) wins over counting. A1 only clears status. Backpressure, ordinary ownership contention and empty credit pools are legal. Status never flushes packets or creates credits. Use coordinated reset for loss of synchronization. ENABLE_ERROR=0 removes status and makes event 7 zero.
 
 ## Edge trace, dual VC with both depths one
 

@@ -14,6 +14,7 @@ from v2_policy import PolicyModel
 @cocotb.test()
 async def arbitration(dut):
     runtime = os.getenv('RUNTIME')=='1'
+    errors = os.getenv('NF_ERROR')=='1'
     if runtime:
         from config_link import ConfigLink
         link = ConfigLink(dut)
@@ -41,7 +42,7 @@ async def arbitration(dut):
         wide = os.environ['PMU']=='wide'
         pmu = Monitor(link,(17,18,18) if wide else (8,8,8))
 
-    async def tick(a=None,b=None,*,delay=1,reset=False,pause=False,config=None):
+    async def tick(a=None,b=None,*,delay=1,reset=False,pause=False,config=None,inject=()):
         nonlocal cycle,raw,weights,m
         words = (a,b)
         if reset:
@@ -66,7 +67,7 @@ async def arbitration(dut):
             if runtime:
                 await link.write(raw,weights,m.threshold)
             s.wait.clear()
-        ret = set()
+        ret = set(inject)
         for i,item in enumerate(words):
             due = [2*i+v for v in (0,1) if m.pool[2*i+v].due(cycle)]
             if item is not None and len(due)>1:
@@ -147,10 +148,13 @@ async def arbitration(dut):
     if adaptive:
         from adaptive_cases import exercise
         if runtime:
-            await link.directed(tick)
+            await link.directed(tick,errors)
         bench.update(await exercise(tick,depth,max_age))
         if pmu:
-            await pmu.exercise(tick)
+            await pmu.exercise(tick,errors)
+        if errors:
+            from error_cases import exercise_errors
+            bench.update(await exercise_errors(tick,link,pmu))
         if depth>1:
             # Isolate the deeper-only occupancy decision.
             with open('functional.json','w') as f:
@@ -296,6 +300,8 @@ async def arbitration(dut):
         for _ in range(30000):
             if pmu and _ in (50,100,150):
                 await pmu.check()
+                if errors:
+                    await link.edge(0xa0)
                 await pmu.select(*{50:(2,3),100:(4,5),150:(6,0)}[_])
             cfg = None
             if rng.random()<0.11:
@@ -325,9 +331,11 @@ async def arbitration(dut):
         runs[seed] = cycle-start
         if pmu:
             await pmu.check()
+            if errors:
+                await link.edge(0xa0)
     if pmu:
         bench.update(pmu_checks=pmu.checks,event_deltas=[sorted(v) for v in pmu.seen])
-        assert all(pmu.seen[k]==set(range(n+1)) for k,n in enumerate((2,2,1,1,1,2,2,0))), pmu.seen
+        assert all(pmu.seen[k]==set(range(n+1)) for k,n in enumerate((2,2,1,1,1,2,2,int(errors)))), pmu.seen
     if adaptive:
         assert s.hits['switch_locked'] and s.hits['credit_stall']
         if runtime:

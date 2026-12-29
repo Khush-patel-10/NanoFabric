@@ -90,7 +90,16 @@ async def nanofabric_v2(dut):
         else:
             raise AssertionError(f"Mode {mode} failed to drain")
         await monitor.check()
+        await link.edge(0xa0)  # legal traffic must leave all sticky bits clear
 
     assert score.complete == 128 and score.received == 320
     assert all(score.hits[k] for k in ('straight', 'cross', 'credit_stall', 'packet_lock'))
+    await monitor.select(7,7)
+    await monitor.clear()
+    await link.edge(0xaf)
+    monitor.fault()
+    await link.edge(0xa0,4)
+    await link.edge(0xa1)
+    await link.edge(0xa0)
+    await monitor.check()
     dut._log.info("Checked %d packets and %d flits over all four modes",score.complete,score.received)

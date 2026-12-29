@@ -11,7 +11,9 @@ module nf_v2_config #(
     output logic [1:0] mode,
     output logic [WEIGHT_BITS-1:0] weights,
     output logic [AGE_WIDTH-1:0] threshold,
-    output wire restart
+    output wire restart,
+    input wire selector_armed,
+    output wire malformed, unsupported
 );
     localparam int WORDS = (WEIGHT_BITS+3)/4;
     localparam int CW = $clog2(WORDS+1);
@@ -28,8 +30,13 @@ module nf_v2_config #(
     wire stage = pause && command[7:6] == 2'b01 && 3'(index) < 3'(WORDS) &&
                  (index == 0 || 3'(index) == 3'(received)) &&
                  (3'(index) != 3'(WORDS-1) || (command[3:0] >> (WEIGHT_BITS-4*(WORDS-1))) == 0);
-    assign restart = rst_n && pause && command[7:6] == 2'b11 &&
-                     received == CW'(WORDS) && supported && (command[5:2] >> AGE_WIDTH) == 0;
+    wire commit = pause && command[7:6] == 2'b11 && !selector_armed;
+    wire complete = received == CW'(WORDS) && (command[5:2] >> AGE_WIDTH) == 0;
+    assign restart = rst_n && commit && complete && supported;
+    // Index zero explicitly restarts staging. A different operation aborts it.
+    assign malformed = (pause && command[7:6] == 2'b01 && !stage)
+                     || (commit && !complete) || (|received && !stage && !commit);
+    assign unsupported = commit && complete && !supported;
 
     always_ff @(posedge clk) begin
         if (!rst_n || !stage) received <= '0;
