@@ -1,6 +1,7 @@
 `include "nf_v2_config.svh"
 module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
     parameter bit ENABLE_CONFIG = 1, ENABLE_PMU = 1, ENABLE_ERROR = 1,
+    parameter bit ENABLE_RUNTIME_VC = 1, ENABLE_QOS_MAP = 1, ENABLE_DIAG = 1,
     parameter int CYCLE_CNT_WIDTH = 8, EVENT_CNT_WIDTH = 8, NUM_EVENT_CNTS = 2
 ) (
 `ifdef NF_V2_EVAL
@@ -33,7 +34,8 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         assign armed = 1'b0;
     end
     // The masked crossbar produces zero whenever management suppresses grants.
-    assign uo_out = read_data | pmu_data | error_data | data_out;
+    wire [7:0] resource_data;
+    assign uo_out = read_data | pmu_data | error_data | resource_data | data_out;
 `ifdef NF_V2_EVAL
     wire _unused_config = &{1'b0, ENABLE_CONFIG};
     assign read_data = '0;
@@ -64,7 +66,51 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         assign unsupported = pause && (ui_in[7:6] == 2'b01 || (payload && !armed));
     end
 `endif
-    wire _unused = &{1'b0, ena, uio_in[7:4]};
+    localparam bit VC_CTRL = ENABLE_RUNTIME_VC && NUM_VCS == 2;
+    localparam bit QOS_CTRL = ENABLE_QOS_MAP && ENABLE_QOS && NUM_VCS == 2;
+    wire quiescent;
+    wire [2*NUM_VCS-1:0] occupied;
+    wire [4*NUM_VCS-1:0] credit_low, credit_high, owner_mask;
+    logic dual;
+    logic [1:0] cfg_high;
+    wire resource = pause && ui_in[7:4] == 4'hb;
+    wire [3:0] addr = ui_in[3:0];
+    wire vc_write = resource && VC_CTRL && addr[3:1] == 3'b100;
+    wire qos_write = resource && QOS_CTRL && addr[3:2] == 2'b11 && addr[1:0] != 3;
+    wire busy_reject = vc_write && (dual != addr[0]) && !quiescent;
+    if (VC_CTRL) begin : vc_control
+        always_ff @(posedge clk) begin
+            if (!rst_n) dual <= 1'b1;
+            else if (vc_write && quiescent) dual <= addr[0];
+        end
+    end else begin : fixed_vc
+        assign dual = NUM_VCS == 2;
+    end
+    if (QOS_CTRL) begin : qos_control
+        always_ff @(posedge clk) begin
+            if (!rst_n) cfg_high <= 2'b10;
+            else if (qos_write) cfg_high <= addr[1:0];
+        end
+    end else begin : fixed_qos
+        assign cfg_high = NUM_VCS == 2 && ENABLE_QOS ? 2'b10 : 2'b00;
+    end
+
+    // Parallel masks tap registered state. Consecutive reads pause every
+    // transfer and return, so a host can sample a coherent group of bytes.
+    wire status_read = resource && (VC_CTRL || QOS_CTRL) && addr == 0;
+    wire fifo_read = resource && ENABLE_DIAG && addr == 1;
+    wire credit_read = resource && ENABLE_DIAG && addr == 2;
+    wire owner_read = resource && ENABLE_DIAG && addr == 3;
+    wire upper_read = resource && ENABLE_DIAG && CREDIT_DEPTH > 3 && addr == 4;
+    wire resource_ok = vc_write || qos_write || status_read || fifo_read ||
+                       credit_read || owner_read || upper_read;
+    assign resource_data = {8{rst_n}} & (
+        ({8{status_read}} & {4'b0,quiescent,cfg_high,dual}) |
+        ({8{fifo_read}}   & 8'(occupied)) |
+        ({8{credit_read}} & 8'(credit_low)) |
+        ({8{owner_read}}  & 8'(owner_mask)) |
+        ({8{upper_read}}  & 8'(credit_high)));
+    wire _unused = &{1'b0, ena, uio_in[7:4], busy_reject, resource_ok};
     wire [1:0] in_valid, in_vc, out_vc;
     wire [5:0] in_data, out_data;
     wire [2*NUM_VCS-1:0] returns;
@@ -73,13 +119,13 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
     for (genvar i=0; i<2; i++) begin : lane
         wire [1:0] op = uio_in[2*i+:2];
         wire [3:0] symbol = ui_in[4*i+:4];
-        assign in_valid[i] = |op;
+        assign in_valid[i] = (|op) && (dual || !in_vc[i]);
         assign {in_vc[i], in_data[3*i+:3]} = symbol;
-        assign invalid_vc[i] = NUM_VCS == 1 && !pause &&
-            ((in_valid[i] && in_vc[i]) || op == 3 || (op == 0 && symbol[3:2] == 0 && symbol[1]));
+        assign invalid_vc[i] = !dual && !pause &&
+            (((|op) && in_vc[i]) || op == 3 || (op == 0 && symbol[3:2] == 0 && symbol[1]));
         for (genvar v=0; v<NUM_VCS; v++) begin : bank
-            assign returns[i*NUM_VCS+v] = (op == 0) ?
-                (!(|symbol[3:2]) && symbol[v]) : op == 2'(2+v);
+            assign returns[i*NUM_VCS+v] = (v == 0 || dual) && ((op == 0) ?
+                (!(|symbol[3:2]) && symbol[v]) : op == 2'(2+v));
         end
         assign data_out[4*i+:4] = {out_vc[i], out_data[3*i+:3]};
     end
@@ -89,8 +135,8 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
                         !((ENABLE_CONFIG && ui_in <= 8'h82) ||
                           (ENABLE_PMU && ui_in[5:4] == 1 &&
                            ui_in[3:0] <= (NUM_EVENT_CNTS == 2 ? 4'he : 4'hb)) ||
-                          ui_in[5:1] == 5'h10);
-        wire [4:0] faults = {allocation_fault, |invalid_vc, unsupported || bad_read,
+                          ui_in[5:1] == 5'h10 || resource_ok);
+        wire [4:0] faults = {allocation_fault, busy_reject || (|invalid_vc), unsupported || bad_read,
                              malformed || (armed && !payload), credit_fault};
         logic [4:0] sticky;
         always_ff @(posedge clk) begin
@@ -112,9 +158,10 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         .ENABLE_WRR(ENABLE_WRR), .ENABLE_QOS(ENABLE_QOS),
         .AGE_WIDTH(AGE_WIDTH), .ENABLE_AGING(ENABLE_AGING),
         .ENABLE_ADAPTIVE(ENABLE_ADAPTIVE)) router (
-        .cfg_mode, .cfg_weights, .cfg_threshold, .cfg_restart,
+        .cfg_mode, .cfg_high, .cfg_weights, .cfg_threshold, .cfg_restart,
         .clk, .rst_n, .pause, .in_data, .in_valid, .in_vc,
         .in_accept(uio_out[5:4]), .returns, .out_valid(uio_out[7:6]),
-        .out_vc, .out_data, .pmu_events, .credit_fault, .allocation_fault
+        .out_vc, .out_data, .pmu_events, .credit_fault, .allocation_fault,
+        .quiescent, .occupied, .credit_low, .credit_high, .owner_mask
     );
 endmodule

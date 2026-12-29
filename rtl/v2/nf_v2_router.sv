@@ -2,6 +2,7 @@
 module nf_v2_router #(`NF_V2_PARAMS) (
     input logic clk, rst_n, pause,
     input logic [1:0] cfg_mode,
+    input logic [1:0] cfg_high,
     input logic [AGE_WIDTH-1:0] cfg_threshold,
     input logic [NUM_INPUTS*NUM_VCS*WEIGHT_WIDTH-1:0] cfg_weights,
     input logic cfg_restart,
@@ -12,7 +13,9 @@ module nf_v2_router #(`NF_V2_PARAMS) (
     output logic [NUM_OUTPUTS-1:0] out_valid, out_vc,
     output logic [NUM_OUTPUTS*FLIT_WIDTH-1:0] out_data,
     output wire [13:0] pmu_events,
-    output wire credit_fault, allocation_fault
+    output wire credit_fault, allocation_fault, quiescent,
+    output wire [NUM_INPUTS*NUM_VCS-1:0] occupied,
+    output wire [2*NUM_OUTPUTS*NUM_VCS-1:0] credit_low, credit_high, owner_mask
 );
     localparam int V = NUM_VCS, W = FLIT_WIDTH;
     localparam int N = NUM_INPUTS*V, B = NUM_OUTPUTS*V;
@@ -32,7 +35,10 @@ module nf_v2_router #(`NF_V2_PARAMS) (
     logic [W-1:0] head [0:N-1];
     logic [QW-1:0] cursor;
     logic [B-1:0] available, debit, reserve_credit;
-    wire [B-1:0] excess;
+    wire [B-1:0] excess, outstanding;
+    assign occupied = valid;
+    // Active packet contexts also represent output reservations across gaps.
+    assign quiescent = !(|valid || |active || |outstanding);
     wire [V-1:0] double_owner;
     wire [NUM_INPUTS-1:0] double_grant;
     logic [N-1:0] urgent, congested, spare;
@@ -55,6 +61,9 @@ module nf_v2_router #(`NF_V2_PARAMS) (
         );
         assign accepted[q] = offer && ready;
         assign active[q] = |remaining;
+        // Source-indexed ownership: valid below, saved output above.
+        assign owner_mask[q] = active[q];
+        assign owner_mask[N+q] = active[q] && saved;
         assign dest[q] = active[q] ? saved : head[q][W-1];
         // A nonzero peer context reserves its (destination, VC) even in a gap.
         wire reserved = active[PEER] && dest[PEER] == dest[q];
@@ -79,7 +88,7 @@ module nf_v2_router #(`NF_V2_PARAMS) (
             assign ages[q*AGE_WIDTH+:AGE_WIDTH] = '0;
             assign promoted = 1'b0;
         end
-        assign urgent[q] = promoted || (qos && VC == 1);
+        assign urgent[q] = promoted || (qos && cfg_high[VC]);
         always_ff @(posedge clk) begin
             if (!rst_n) begin
                 remaining <= '0;
@@ -93,7 +102,7 @@ module nf_v2_router #(`NF_V2_PARAMS) (
         end
     end
 
-    wire _unused_age = &{1'b0, ages, cfg_threshold};
+    wire _unused_age = &{1'b0, ages, cfg_threshold, cfg_high};
     nf_v2_rr #(.N(N)) primary_rr (.requests(eligible), .urgent, .congested, .spare, .cursor, .winner(first));
     wire first_dest = |(first & dest);
     for (genvar q=0; q<N; q++) begin : filter
@@ -195,8 +204,11 @@ module nf_v2_router #(`NF_V2_PARAMS) (
         for (genvar v=0; v<V; v++) begin : bank
             localparam int K = d*V+v;
             logic [CW-1:0] free_count;
-            wire give = run && returns[K] && free_count != CW'(CREDIT_DEPTH);
-            assign excess[K] = run && returns[K] && free_count == CW'(CREDIT_DEPTH);
+            assign outstanding[K] = free_count != CW'(CREDIT_DEPTH);
+            wire give = run && returns[K] && outstanding[K];
+            assign excess[K] = run && returns[K] && !outstanding[K];
+            assign credit_low[2*K+:2] = 2'(free_count);
+            assign credit_high[2*K+:2] = 2'(4'(free_count) >> 2);
             assign debit[K] = hits[v] || hits[V+v];
             assign available[K] = |free_count;
             assign reserve_credit[K] = CREDIT_DEPTH > 1 && free_count > CW'(1);

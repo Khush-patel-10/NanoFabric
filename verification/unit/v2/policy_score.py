@@ -33,10 +33,11 @@ class PolicyScore(Score):
         if m.mode==3:
             assert self.wait[k] < m.threshold+len(m.ids), ('adaptive wait',k,self.wait[k])
             return
-        if m.mode==2 and k[1]==0:
+        strict = m.mode==2 and m.high_vc is not None
+        if strict and k[1]!=m.high_vc:
             return
         bound = (sum(w for j,w in m.weights.items() if j!=k) if m.mode==1
-                 else 1 if m.mode==2 else len(m.ids)-1)
+                 else 1 if strict else len(m.ids)-1)
         assert self.wait[k] <= bound, ('wait',k,self.wait[k],bound)
 
     def sample(self, raw, m, plan):
@@ -80,7 +81,7 @@ class PolicyScore(Score):
                 hit['reload'] += 1
             if served==m.weights[first] and served>1:
                 hit['end_visit'] += 1
-        if m.mode==2:
+        if m.mode==2 and m.high_vc==1:
             if first[1] and any(k[1]==0 and heads[k].bank//2==heads[first].bank//2 for k in eligible):
                 hit['prefer_high'] += 1
             if not any(k[1] for k in eligible):

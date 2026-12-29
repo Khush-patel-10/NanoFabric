@@ -69,11 +69,30 @@ With UIO[3:0] zero, A0 reads the pre-edge sticky status on UO and A1 clears it. 
 | 0 | A return targets a bank already full before this edge, including a concurrent send. The receiver can only return an earlier debit. |
 | 1 | Bad policy staging order or padding, premature commit, interrupted policy staging or missing PMU payload. Index zero is a legal restart. |
 | 2 | Unknown address, unavailable command or complete policy selecting a disabled mode |
-| 3 | Single-VC build only. VC1 offered or its credit strobed. Both tags are valid in P6. |
+| 3 | VC1 offered or its credit strobed while disabled or absent, or VC change rejected while busy. |
 | 4 | Two active peers reserve one bank or the two switch grants share a physical input or output |
 | 7:5 | Zero |
 
 The PMU counts a faulty edge once even if several flags assert. A persistent condition counts on each observed edge. Repeated faults remain countable with sticky status already set. Enable and freeze apply, and PMU clear (94) wins over counting. A1 only clears status. Backpressure, ordinary ownership contention and empty credit pools are legal. Status never flushes packets or creates credits. Use coordinated reset for loss of synchronization. ENABLE_ERROR=0 removes status and makes event 7 zero.
+
+## Phase 7B runtime control
+
+Drive UIO[3:0] = 0. Each command occupies one paused rising edge. Writes return zero. Read data reflects the state immediately before the edge. A contiguous burst of reads holds queue, packet and credit state stable. Defer returns externally until data edges resume. Other traffic between reads breaks coherence.
+
+| UI hex | Function for P6 |
+|---|---|
+| B0 | UO[3] quiescent, [2:1] QoS map, [0] VC1 enabled. Idle reset value 0D. |
+| B1 | Bits 0–3 indicate nonempty input queues. Exact occupancy at depth one. |
+| B2 | Two bits per bank, least significant bank first, available credits. Reset AA. |
+| B3 | Bits 0–3 indicate active owners by source queue. Bits 4–7 give their destination outputs. |
+| B8 / B9 | Request single VC0 / dual VC0+VC1. |
+| BC / BD / BE | Equal RR (00) / VC0 high (01) / VC1 high (10, reset). |
+
+Queue q = input × NUM_VCS + VC. Bank b = output × NUM_VCS + VC. For each valid owner q, bit 4+q of B3 identifies the output, q modulo 2 identifies the VC and floor(q/2) identifies the owning input. For example, B3 = 22 hex means input 0 VC1 owns output 1 VC1. No entry means the downstream bank is unowned. Physical one-VC builds pack the destination bits immediately above their two valid bits. B4 supplies two upper credit bits per bank only for capacities above three. Other unused B commands report unsupported.
+
+To change VC count, stop starting packets, finish pending payloads, let both inputs drain, and return all freed slots. Coordinate with both endpoints. Poll B0 between normal edges until bit 3 is set. Send B8 or B9 and verify bit 0 before resuming. Repeated polling alone freezes progress. A change requires every FIFO empty, no active context and every downstream bank at capacity. A busy change leaves the active mode intact and sets A0 bit 3. Reasserting the current mode is harmless. No drain, retry or credit creation occurs in hardware.
+
+With VC1 disabled, its offers receive no acceptance and its return strobes are ignored. Either sets A0 bit 3. A valid VC0 operation on the same lane still takes effect. VC1 banks retain full credits. Switching the QoS map is safe mid-packet and affects the next QoS arbitration only. Equal priority uses the existing RR order. Stored weights, mode and threshold survive. Compare single and dual traffic with the same load and PMU windows after each confirmed transition.
 
 ## Edge trace, dual VC with both depths one
 

@@ -12,6 +12,8 @@ Phase 6 uses `python3 scripts/v2/phase6.py` for [P6](../../reports/v2/phase6/P6.
 
 Phase 7A uses `python3 scripts/v2/phase7a.py` ([P6](../../reports/v2/phase7a/P6.json)), `--single` ([invalid VC](../../reports/v2/phase7a/single.json)) and `--synth` ([mapping](../../reports/v2/phase7a/P6_errors_tt_um_nanofabric_v2.txt)). Faults use GPIO except for a verification-only deposit of conflicting ownership into two packet contexts. The legal traffic and credit ledger checks use seeds 11 and 29. The submission smoke test checks zero sticky flags through all four modes, then injects an unsupported command and checks both PMU counters and clear.
 
+Phase 7B uses `python3 scripts/v2/phase7b.py` ([P6](../../reports/v2/phase7b/P6.json)), `--off` ([all three options disabled](../../reports/v2/phase7b/disabled.json)) and `--synth` ([production map](../../reports/v2/phase7b/P6_resources_tt_um_nanofabric_v2.txt)). Seeds 11 and 29 run with live remapping. The model compares GPIO bytes against source queues, token pools and reservations on 32 snapshots. Directed cases isolate each busy condition and exercise both grant stages. The fixed build checks rejected commands and the original VC1-high policy.
+
 The sections below record the original multi-phase plan.
 
 ## Reuse boundaries

@@ -12,7 +12,10 @@ ifneq ($(ARB),Adaptive)
 COMPILE_ARGS += -GENABLE_ADAPTIVE=1\'b0
 endif
 endif
-export RUNTIME PMU NF_ERROR
+export RUNTIME PMU NF_ERROR NF_RES
+ifneq ($(NF_RES),on)
+COMPILE_ARGS += -GENABLE_RUNTIME_VC=1\'b0 -GENABLE_QOS_MAP=1\'b0 -GENABLE_DIAG=1\'b0
+endif
 ifneq ($(NF_ERROR),1)
 COMPILE_ARGS += -GENABLE_ERROR=1\'b0
 endif

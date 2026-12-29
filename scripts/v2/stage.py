@@ -55,6 +55,7 @@ if profile=='P6':
     expected = dict(NUM_INPUTS=2,NUM_OUTPUTS=2,FLIT_WIDTH=3,NUM_VCS=2,FIFO_DEPTH=1,
                     CREDIT_DEPTH=2,WEIGHT_WIDTH=2,AGE_WIDTH=3,ENABLE_WRR=1,ENABLE_QOS=1,
                     ENABLE_AGING=1,ENABLE_ADAPTIVE=1,ENABLE_CONFIG=1,ENABLE_PMU=1,ENABLE_ERROR=1,
+                    ENABLE_RUNTIME_VC=1,ENABLE_QOS_MAP=1,ENABLE_DIAG=1,
                     CYCLE_CNT_WIDTH=8,EVENT_CNT_WIDTH=8,NUM_EVENT_CNTS=2)
     assert {k:int(n) for k,n in re.findall(r'(\w+)\s*=\s*(\d+)',top)} == expected
 subprocess.run(['verilator','--lint-only','-Wall','--top-module',TOP,*files],cwd=src,check=True)

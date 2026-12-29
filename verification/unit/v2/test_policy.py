@@ -15,6 +15,7 @@ from v2_policy import PolicyModel
 async def arbitration(dut):
     runtime = os.getenv('RUNTIME')=='1'
     errors = os.getenv('NF_ERROR')=='1'
+    resources = os.getenv('NF_RES')=='on'
     if runtime:
         from config_link import ConfigLink
         link = ConfigLink(dut)
@@ -80,6 +81,8 @@ async def arbitration(dut):
             if m.owner:
                 s.hits['pause_locked'] += 1
         ui,op = (0x91,0) if pause else encode(words,ret)
+        if not m.dual:
+            ret = {bank for bank in ret if bank%2==0}
         dut.rst_n.value = int(not reset)
         dut.ui_in.value = ui
         dut.uio_in.value = op | ((cycle%16)<<4)
@@ -93,7 +96,7 @@ async def arbitration(dut):
         if pause or reset:
             wins = []
         offered = {(i,x[0]):x[1] for i,x in enumerate(words) if x is not None}
-        arrivals = {k:w for k,w in offered.items() if not reset and
+        arrivals = {k:w for k,w in offered.items() if not reset and (m.dual or k[1]==0) and
                     (len(m.q[k])<m.depth or k in wins)}
         flags = sum(16<<i for i,v in arrivals)
         expected = {}
@@ -155,6 +158,10 @@ async def arbitration(dut):
         if errors:
             from error_cases import exercise_errors
             bench.update(await exercise_errors(tick,link,pmu))
+        if resources:
+            from resource_cases import Resources
+            controls = Resources(link,lambda: m,s)
+            bench.update(await controls.directed(tick))
         if depth>1:
             # Isolate the deeper-only occupancy decision.
             with open('functional.json','w') as f:
@@ -300,6 +307,9 @@ async def arbitration(dut):
         for _ in range(30000):
             if pmu and _ in (50,100,150):
                 await pmu.check()
+                if resources:
+                    await controls.snapshot()
+                    await controls.qos({50:0,100:None,150:1}[_])
                 if errors:
                     await link.edge(0xa0)
                 await pmu.select(*{50:(2,3),100:(4,5),150:(6,0)}[_])
@@ -331,9 +341,13 @@ async def arbitration(dut):
         runs[seed] = cycle-start
         if pmu:
             await pmu.check()
+            if resources:
+                await controls.snapshot()
             if errors:
                 await link.edge(0xa0)
     if pmu:
+        if resources:
+            bench['diagnostic_snapshots'] = controls.reads
         bench.update(pmu_checks=pmu.checks,event_deltas=[sorted(v) for v in pmu.seen])
         assert all(pmu.seen[k]==set(range(n+1)) for k,n in enumerate((2,2,1,1,1,2,2,int(errors)))), pmu.seen
     if adaptive:

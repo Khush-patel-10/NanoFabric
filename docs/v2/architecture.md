@@ -4,7 +4,7 @@
 
 P6 is the development default with one FIFO slot and two downstream credits per VC. P2 retains one credit. All P0–P7 geometries remain available. A4 adds ENABLE_WRR and ENABLE_QOS with WEIGHT_WIDTH=2 (legal widths 1–4). Only the NF_V2_EVAL harness exposes configuration pins. The TT wrapper now defaults to ENABLE_CONFIG=1 and uses the [Phase 5 management protocol](link.md#phase-5-management). Setting ENABLE_CONFIG=0 fixes RR and removes the configuration block.
 
-Both selections use the eligibility and conflict rules below. Mode 00 and disabled modes use Phase 2 round-robin. In mode 10 each selection prefers eligible VC1 over VC0, breaking ties in circular order. Single-VC QoS reduces to RR. VC identity therefore determines both class and credit pool. An eligible VC0 can starve under sustained VC1 contention. Blocked VC1 heads do not participate.
+Both selections use the eligibility and conflict rules below. Mode 00 and disabled modes use Phase 2 round-robin. In mode 10 each selection defaults to VC1 high and breaks ties in circular order. The high class is programmable. Single-VC QoS reduces to RR. VC identity therefore determines both class and credit pool. A low class can starve under sustained high-class contention. Credit-blocked heads do not participate.
 
 In mode 01 each logical source queue q gets 1 plus the unsigned field starting at bit q × WEIGHT_WIDTH in cfg_weights. Zero encodes one flit. This isolates siblings without replicating weights per destination. The primary cursor serves up to that many accepted flits per visit, headers included, then advances. If another queue wins instead, it starts a fresh visit. No grant holds the budget. In dual-VC WRR the other input uses its own VC turn and residual budget for compatible second grants, following the same rule. This prevents secondary service from repeatedly favoring VC0. Both selectors skip blocked candidates immediately.
 
@@ -36,15 +36,11 @@ Full-bank returns are filtered before debit. Both FIFO and credit depths can be 
 
 The [PMU](link.md#phase-6-performance-monitoring) taps pre-edge queue state, accepted pops, credit availability and packet context. A common vector carries eight two-bit increments. The two counters select independently, including the same source. The low bit toggles on one event and either a carry or two events increments the upper bits. Freezing all counters avoids snapshot registers. Management uses the existing pause path. Counter state has no feedback to arbitration or credits.
 
-### Phase 7A and proposed 7B
+### Phase 7A and 7B
 
-[Error reporting](link.md#phase-7a-error-reporting) observes the existing packet contexts, grants, token pools and command sequencers. Status is passive. Checks cannot infer a lost payload or a host returning a token for the wrong non-full bank.
+[Error reporting](link.md#phase-7a-error-reporting) observes packet contexts, grants, token pools and command sequencers. Status is passive. Checks cannot infer a lost payload or a return for the wrong non-full bank.
 
-Consider the following only after the Phase 7A physical review. No 7B controls are implemented.
-
-* ENABLE_QOS_MAP would select VC0 high, VC1 high (default) or equal priority with RR ties at an atomic policy commit. Retain packet context.
-* ENABLE_VC_MODE would accept a coordinated change only with ingress stopped, all FIFOs empty, no packet owners, all credits restored and the endpoint ready. Reject busy requests with visible unchanged mode and retry after draining. Reject VC1 offers while single. Never discard or synthesize credit state.
-* ENABLE_CREDIT_WATCHDOG would generate saturating per-bank timers of parameterized width. Count unpaused edges with queued demand and zero credits. A programmable nonzero threshold raises a sticky timeout once on crossing, eligible for PMU counting. Zero disables. Reset elapsed time on credit recovery or loss of demand. No packet or token intervention.
+[Runtime controls](link.md#phase-7b-runtime-control) default on. ENABLE_RUNTIME_VC adds one admission bit, ENABLE_QOS_MAP adds a two-bit priority mask shared by both selectors and ENABLE_DIAG exposes existing state without snapshots. A disabled control retains the synthesis default. B0 is present if either runtime control is supported. Disabled commands report unsupported. Runtime single VC retains the dual hardware and original arbitration state, including the cursor. Use the compile-time one-VC build for area comparisons. The host coordinates the drained boundary and cannot assume that local quiescence detects external pending traffic.
 
 ## Phase 1 design rationale and candidate policies (historical)
 

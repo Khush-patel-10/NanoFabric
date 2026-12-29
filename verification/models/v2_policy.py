@@ -10,6 +10,8 @@ class PolicyModel(Model):
         self.since = dict.fromkeys(self.ids,0)
         self.threshold = 0
         self.mode = 0
+        self.dual = True
+        self.high_vc = 1
         self.weights = dict.fromkeys(self.ids,1)
         self.used = 0
         self.partners = [list(),list()]
@@ -34,8 +36,8 @@ class PolicyModel(Model):
 
     def schedule(self):
         heads, eligible, _ = super().schedule()
-        if self.mode == 2:
-            eligible.sort(key=lambda k: -k[1])  # stable within each class
+        if self.mode == 2 and self.high_vc is not None:
+            eligible.sort(key=lambda k: k[1]!=self.high_vc)  # stable within each class
         if self.mode == 3:
             eligible.sort(key=self.rank, reverse=True)
         chosen = eligible[:1]

@@ -1,0 +1,101 @@
+{
+  "cycles": 2101,
+  "directed": 1649,
+  "random": {
+    "11": 238,
+    "29": 214
+  },
+  "bench": {
+    "threshold3_vc_grants": [
+      1,
+      1,
+      1,
+      0
+    ],
+    "mode0": [
+      128,
+      128
+    ],
+    "mode1": [
+      192,
+      64
+    ],
+    "mode2": [
+      0,
+      256
+    ],
+    "mode3": [
+      128,
+      128
+    ],
+    "dual_128_cycles": 256,
+    "error_counts": [
+      9,
+      9
+    ],
+    "double_owner_detected": true,
+    "qos_vc0_vc1": {
+      "1": [
+        0,
+        32
+      ],
+      "0": [
+        32,
+        0
+      ],
+      "None": [
+        16,
+        16
+      ]
+    },
+    "busy_rejections": 5,
+    "diagnostic_snapshots": 32,
+    "pmu_checks": 32,
+    "event_deltas": [
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "extra_management_edges": 967,
+    "writes": 66,
+    "reads": 722,
+    "concurrent_returns": 1642,
+    "total_edges": 3068
+  },
+  "delivered": 2286,
+  "flushed": 23,
+  "packets": 2085
+}
