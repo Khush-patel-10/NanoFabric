@@ -28,6 +28,8 @@ def measure(profile,top,*,label=None,defines='',overrides='',dest=out):
         overrides += ' -set NETWORK 0'
         if '-set NUM_EVENT_CNTS ' not in overrides:
             overrides += ' -set NUM_EVENT_CNTS 2'
+    if top == TOP and '-set ENABLE_EXTENDED_PMU ' not in overrides:
+        overrides += ' -set ENABLE_EXTENDED_PMU 0'
     name = f'{label or profile}_{top}'
     flow = f"""
         read_liberty -lib -ignore_miss_func {lib}

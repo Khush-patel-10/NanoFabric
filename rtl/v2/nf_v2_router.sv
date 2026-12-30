@@ -20,6 +20,7 @@ module nf_v2_router #(`NF_V2_PARAMS,
     output logic [NUM_OUTPUTS-1:0] out_valid, out_vc,
     output logic [NUM_OUTPUTS*FLIT_WIDTH-1:0] out_data,
     output wire [13:0] pmu_events,
+    output wire reused,
     output wire [NUM_INPUTS*NUM_VCS-1:0] released,
     output wire [1:0] final_flit,
     output wire credit_fault, allocation_fault, quiescent,
@@ -153,6 +154,7 @@ module nf_v2_router #(`NF_V2_PARAMS,
         end
     end
     assign pop = ordinary | refill;
+    assign reused = |refill;
     // Ownership persists across empty FIFO gaps. Contending headers are legal.
     for (genvar v=0; v<V; v++) begin : ownership_check
         assign double_owner[v] = active[v] && active[V+v] && dest[v] == dest[V+v];

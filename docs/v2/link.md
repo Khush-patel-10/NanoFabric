@@ -2,7 +2,7 @@
 
 This specification supersedes the initial depths and management behavior in the Phase 1 proposal. The harness keeps the V1 directions, synchronous active-low reset, rising-edge clock and dedicated enable. Select the project and keep ena high. No extra pins. UIO OE = F0, unused lower UIO drivers zero. Drive before the rising edge and sample settled outputs **at** that edge. Values in tables are hexadecimal.
 
-## Phase 7H network overrides
+## Phase 7I network overrides
 
 The pin encoding below applies to both builds. These changes take precedence over the standalone register tables.
 
@@ -13,11 +13,31 @@ The pin encoding below applies to both builds. These changes take precedence ove
 * B1 bits 0–4 report nonempty A0 VC0, A0 VC1, A1 VC0, B1 VC0 and B0 VC0 queues. B3 retains owner valid and destination nibbles for the first four. B1 bit 5 reports the fifth owner (destination 1). B2 has two-bit external counts at bits 0, 2, 4 for endpoint 0 VC0, endpoint 0 VC1, endpoint 1 VC0. Add bits 6 and 7 of B1 to the corresponding B2 bits to get VC0 free credits A→B and B→A respectively.
 * With B_VCS=2, B4 bits 1:0, 3:2 and 5:4 report VC1 free credits A→B, B→A and endpoint 1. Bits 6 and 7 report nonempty A1 and B0 VC1 queues. B5 bit 0 reports nonempty B1 VC1. Bits 1–3 report active VC1 owners A1, B0 and B1 respectively. Their destinations are 0, 1 and bit 4. Internal occupancy equals LINK_DEPTH minus free credits. B4/B5 are unavailable in the single-VC B build.
 * Four timers monitor one group at a time. Read A4 and 85 on consecutive management edges to identify each stalled bank. PMU starvation still covers all banks without identifying the affected link.
-* 90 bits 0–2 are enable, cycle overflow and event overflow. 91 and the payload after 95 use bits 2–0 only. 92–94, 96–98 and 99–9B retain their meanings. 9C–9E read zero and set unsupported. Selectors 0, 1, 5 and 6 count endpoint deliveries only. Cycle events 2–4 count once if either router qualifies. Event 7 combines faults and new timeouts. Use separate runs to measure different events.
+* 90 bits 0–2 are enable, cycle overflow and event overflow. The network has one selectable counter. 9C–9E read zero and set unsupported. Use the network selector sequence below.
 * Dual-link RR alternates physical input priority after primary service. Each input favors the opposite VC after any successful transfer, including partner grants. The other input can also transfer to the other output if compatible. A retains WRR, programmable QoS and adaptive modes. A weight fields index A0 VC0, A0 VC1, A1 VC0, A1 VC1. B uses RR. Progress requires resumed data edges, eventual credit returns, completed packets and fair service at A. Strict priority can starve lower classes.
 * Both schedulers first grant from registered credits. Link-input pops from these grants are final. A sender can replace a just-released head of the same VC only if it has no free token, its packet is eligible apart from credit and its endpoint input has no ordinary grant. Only that input can use the link output. A receiver pops at most one VC, so there is no competing refill. No replacement can generate another release.
 * Refill spends the returned token and leaves the free count at zero. It advances packet state, RR VC preference and FIFO state, clears the serviced age and prevents a false timeout or PMU starvation count for that serviced request. Ordinary grants alone advance primary arbitration and weighted budgets. A refill cannot displace a competing ordinary grant. WRR shares apply to ordinary eligible service. Strict priority can still starve lower classes.
 * Both fixed and alternating VCs can sustain one remote flit per clock per direction with two external credits, next-edge returns, an uninterrupted stream and no conflicting grant. A busy sender input or stalled receiver prevents reuse. With reuse disabled, a depth-one link requires alternating VCs for peak throughput. Minimum latencies are one local and two remote clocks.
+
+### Network PMU
+
+With ENABLE_EXTENDED_PMU=1, PMU enabled, network mode, B_VCS=2 and one event counter, 91 and the payload after 95 use bits 3:0. Bits 5:4 are ignored. With the extension off the one-counter build uses bits 2:0. No new commands or pins.
+
+For a fresh interval issue 93 (freeze), 95 immediately followed by C0 OR the ID, 91 (verify), 94 (clear), 92 (run). For example, 95 CD selects reuse. Finish with 93 then read 96 (cycles), 99 (events) and 90 (status). Selector changes preserve the accumulated total and take effect at the payload edge for subsequent edges. A live change mixes intervals unless the host clears or subtracts a boundary reading. Reset selects ID 0 and disables counting. Both eight-bit counts wrap with sticky overflow.
+
+| ID (decimal) | Increment |
+|---|---|
+| 0, 1 | Endpoint deliveries, completed endpoint packets respectively |
+| 2, 3, 4 | One per data cycle with arbitration loss, unserved head or empty target credit pool respectively on either router. ID 4 excludes successful reuse but includes ownership conflicts. |
+| 5, 6 | Endpoint flits on VC0, VC1 respectively |
+| 7 | One per edge with any protocol fault or new watchdog timeout, including management faults |
+| 8, 9 | A→B, B→A link flits respectively |
+| 10, 11 | Internal VC0, VC1 flits respectively across both directions |
+| 12 | One per data cycle with any ownership-eligible internal request lacking a slot and a guaranteed reusable release, independent of watchdog selection |
+| 13 | Successful replacements using same-cycle credit reuse |
+| 14, 15 | Local, remote packet completions respectively at final endpoint delivery, including header-only packets |
+
+Transfer events count accepted flits or final flits, up to two per data edge across both directions. Directional IDs 8 and 9 each count at most one. Management pauses exclude cycles and all events except legacy ID 7. Read one event per measurement interval.
 
 ### Watchdog selection
 
@@ -60,7 +80,7 @@ A successful commit clears partial budgets and ages. The new policy governs the 
 
 Each queue q uses WEIGHT_WIDTH bits starting at q × WEIGHT_WIDTH, encoding weight minus one. Across profiles send ceil(NUM_INPUTS × NUM_VCS × WEIGHT_WIDTH / 4) consecutive nibbles, least significant first, using UI = 40 hex + 16 × index + nibble. Commit uses UI = C0 hex + 4 × threshold + mode. The configurable wrapper supports AGE_WIDTH 1–4. Padding must be zero. A read, traffic edge, invalid index, unsupported mode (including single-VC QoS), invalid padding or premature commit discards an unfinished write without changing live policy. Disabled weight or aging fields read zero. ENABLE_CONFIG=0 fixes RR and disables policy access. PMU access is independent.
 
-## Phase 6 performance monitoring
+## Phase 6 performance monitoring (standalone)
 
 Use the same management timing and UIO[3:0] = 0. Reads return the pre-edge value on UO. All management commands pause traffic, suppress returns and exclude that edge from cycle and traffic counts. Each enabled data edge counts once, including idle and stalled edges. A frozen PMU holds counts while traffic can continue. Freeze before reading multiple bytes, then resume. Clear or reset invalidates the snapshot.
 

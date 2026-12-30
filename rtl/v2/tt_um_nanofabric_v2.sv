@@ -2,6 +2,7 @@
 module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
     parameter bit ENABLE_CONFIG = 1, ENABLE_PMU = 1, ENABLE_ERROR = 1,
     parameter bit ENABLE_RUNTIME_VC = 1, ENABLE_QOS_MAP = 1, ENABLE_DIAG = 1,
+    parameter bit ENABLE_EXTENDED_PMU = 1,
     parameter bit ENABLE_WATCHDOG = 1, ENABLE_WATCHDOG_SELECT = 1, ENABLE_DYNAMIC_CREDIT = 1,
     parameter int WATCHDOG_WIDTH = 3,
     parameter int CYCLE_CNT_WIDTH = 8, EVENT_CNT_WIDTH = 8, NUM_EVENT_CNTS = 1,
@@ -27,10 +28,14 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
     wire credit_fault, allocation_fault, malformed, unsupported, armed, error_event;
     wire [1:0] invalid_vc;
     wire payload = pause && ui_in[7:6] == 2'b11;
+    localparam bit EXTENDED = ENABLE_EXTENDED_PMU && ENABLE_PMU && NETWORK &&
+                              B_VCS == 2 && NUM_EVENT_CNTS == 1;
+    wire [15:0] link_events;
+    wire [31:0] events = {link_events,1'b0,error_event | timeout_event,pmu_events};
     if (ENABLE_PMU) begin : monitoring
         nf_v2_pmu #(.CYCLE_CNT_WIDTH(CYCLE_CNT_WIDTH), .EVENT_CNT_WIDTH(EVENT_CNT_WIDTH),
-                    .NUM_EVENT_CNTS(NUM_EVENT_CNTS)) pmu (
-            .clk, .rst_n, .pause, .command(ui_in), .events({1'b0,error_event | timeout_event,pmu_events}),
+                    .NUM_EVENT_CNTS(NUM_EVENT_CNTS), .EXTENDED(EXTENDED)) pmu (
+            .clk, .rst_n, .pause, .command(ui_in), .events(events[0+:(EXTENDED ? 32 : 16)]),
             .armed, .read_data(pmu_data)
         );
     end else begin : no_monitoring
@@ -243,14 +248,14 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         assign error_data = '0;
         assign error_event = 1'b0;
     end
-    wire _unused_event = &{1'b0,error_event};
+    wire _unused_event = &{1'b0,error_event,events};
     wire [1:0] a_valid, a_vc, a_accept, a_tx, a_tag, a_final;
     wire [BANKS-1:0] a_pop;
     wire [5:0] a_input, a_output;
     wire [BANKS-1:0] a_returns, a_wait, a_occ;
     wire [2*BANKS-1:0] a_low, a_high, a_owner;
     wire [13:0] a_events;
-    wire a_idle, a_fault, a_alloc;
+    wire a_idle, a_fault, a_alloc, a_reused;
     nf_v2_router #(.ENABLE_CREDIT_REUSE(ENABLE_CREDIT_REUSE), .LINK_DEPTH(LINK_DEPTH), .LINK_VCS(NETWORK ? B_VCS : 1), .LINK(NETWORK ? 2'b10 : 2'b00), .NUM_INPUTS(NUM_INPUTS), .NUM_OUTPUTS(NUM_OUTPUTS),
         .FLIT_WIDTH(FLIT_WIDTH), .NUM_VCS(NUM_VCS), .FIFO_DEPTH(FIFO_DEPTH),
         .CREDIT_DEPTH(CREDIT_DEPTH), .WEIGHT_WIDTH(WEIGHT_WIDTH),
@@ -264,11 +269,12 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         .out_vc(a_tag), .out_data(a_output), .pmu_events(a_events),
         .credit_fault(a_fault), .allocation_fault(a_alloc), .quiescent(a_idle),
         .occupied(a_occ), .credit_low(a_low), .credit_high(a_high), .owner_mask(a_owner),
-        .released(a_pop), .final_flit(a_final)
+        .reused(a_reused), .released(a_pop), .final_flit(a_final)
     );
 
     if (!NETWORK) begin : standalone
-        wire _unused_link = &{1'b0,a_pop,a_final};
+        wire _unused_link = &{1'b0,a_pop,a_final,a_reused};
+        assign link_events = 0;
         assign reject = 0;
         assign link_credits = 0;
         assign link_context = 0;
@@ -297,7 +303,7 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         wire [5:0] b_output;
         wire [4*B_VCS-1:0] b_low, b_high, b_owner;
         wire [13:0] b_events;
-        wire b_idle, b_fault, b_alloc;
+        wire b_idle, b_fault, b_alloc, b_reused;
         if (B_VCS == 1) begin : local_vc1
             // The FIFO can replace its head on a pop. Track packet boundaries
             // at acceptance so a payload MSB never looks like a new destination.
@@ -331,7 +337,7 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
             .out_valid(b_tx), .out_vc(b_tag), .out_data(b_output), .pmu_events(b_events),
             .credit_fault(b_fault), .allocation_fault(b_alloc), .quiescent(b_idle),
             .occupied(b_occ), .credit_low(b_low), .credit_high(b_high), .owner_mask(b_owner),
-            .released(b_pop), .final_flit(b_final)
+            .reused(b_reused), .released(b_pop), .final_flit(b_final)
         );
         assign uio_out[7:4] = {b_tx[1],a_tx[0],b_accept[1],a_accept[0]};
         assign out_data = {b_output[5:3],a_output[2:0]};
@@ -345,15 +351,18 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         assign credit_low = {|b_low[1:0],|a_low[5:4],b_low[2*B_VCS+:2],a_low[3:0]};
         assign credit_high = 0;
         assign owner_mask = {b_owner[3*B_VCS],a_owner[6:4],b_owner[B_VCS],a_owner[2:0]};
-        if (SELECTABLE) begin : bank_groups
+        wire link_starved;
+        if (SELECTABLE || EXTENDED) begin : bank_groups
             // If a slot is guaranteed, loss to another ordinary grant is
             // contention. External returns still take effect next cycle.
             localparam bit REUSE = ENABLE_CREDIT_REUSE && LINK_DEPTH == 1;
             wire [1:0] ab = a_wait[3:2] & ~({2{REUSE}} & b_pop[1:0]);
             wire [1:0] ba = b_wait[1:0] & ~({2{REUSE}} & a_pop[3:2]);
+            assign link_starved = |{ab,ba};
             assign credit_wait = watch_group ? {ab[1],b_wait[3],ba} :
                                                {ab[0],b_wait[2],a_wait[1:0]};
         end else begin : fixed_banks
+            assign link_starved = 0;
             assign credit_wait = {a_wait[2],b_wait[B_VCS],a_wait[1:0]};
         end
         if (B_VCS == 2) begin : vc1_diag
@@ -369,9 +378,27 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         wire [1:0] tags = {b_tag[1],a_tag[0]};
         wire [1:0] sent0 = tx & ~tags;
         wire [1:0] sent1 = tx & tags;
-        assign pmu_events = {&sent1,^sent1, &sent0,^sent0,
-                             a_events[9:4] | b_events[9:4], &done,^done, &tx,^tx};
-        wire _unused_network = &{1'b0,a_high,b_high,a_wait,b_wait,a_events,b_events,
+        wire [5:0] cycle_events = a_events[9:4] | b_events[9:4];
+        // Extended PMU selects two independent pulses before summing them.
+        assign pmu_events = EXTENDED ? {sent1,sent0,cycle_events,done,tx} :
+                            {&sent1,^sent1, &sent0,^sent0,cycle_events, &done,^done, &tx,^tx};
+        if (EXTENDED) begin : extended_events
+            wire [1:0] sent = {b_tx[0],a_tx[1]};
+            wire [1:0] vc = {b_tag[0],a_tag[1]};
+            wire [1:0] vc0 = sent & ~vc;
+            wire [1:0] vc1 = sent & vc;
+            wire [1:0] reuse = {b_reused,a_reused};
+            // Each receiving link input can only deliver to its local endpoint.
+            wire [1:0] from_link = {|b_pop[1:0],|a_pop[3:2]};
+            wire [1:0] nearby = done & ~from_link;
+            wire [1:0] remote = done & from_link;
+            // Pulse pairs, event 15 at the MSB and 8 at the LSB.
+            assign link_events = {remote,nearby,reuse,1'b0,link_starved,vc1,vc0,
+                                  1'b0,sent[1], 1'b0,sent[0]};
+        end else begin : legacy_events
+            assign link_events = 0;
+        end
+        wire _unused_network = &{1'b0,a_reused,b_reused,link_starved,a_high,b_high,a_wait,b_wait,a_events,b_events,
             a_pop,b_pop,a_final,b_final,b_tag,a_tag,a_owner,b_owner,a_low,b_low,
             a_occ,b_occ,returns};
     end

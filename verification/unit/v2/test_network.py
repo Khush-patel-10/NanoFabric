@@ -12,6 +12,7 @@ from link import encode
 from v2_model import Model
 from v2_policy import PolicyModel
 from watch_cases import watchdog_cases
+from network_pmu import pmu_cases
 
 
 class Network:
@@ -20,6 +21,7 @@ class Network:
         self.vcs = int(os.getenv('B_VCS', '2'))
         self.external_sources = [(0,0),(0,1)] + [(1,v) for v in range(self.vcs)]
         self.reuse = os.getenv('REUSE','1')=='1' and self.depth==1
+        self.extended = os.getenv('EXTENDED_PMU','1')=='1'
         self.selectable = os.getenv('WATCH_SELECT','1')=='1'
         self.dut = dut
         self.link = ConfigLink(dut)
@@ -57,7 +59,7 @@ class Network:
         self.dual = True
         self.sent = defaultdict(deque)
         self.packets = self.flits = self.contests = self.cross = 0
-        self.events = [0]*7
+        self.events = [0]*16
         for _ in range(2):
             await self.pins([None, None], set(), 0, {}, True)
 
@@ -130,7 +132,7 @@ class Network:
                 flags |= 16 << i
                 arrivals[i][k] = f
         outputs = {}
-        completed = 0
+        completed = remote_done = 0
         for i,(heads,wins) in enumerate(((ah,aw),(bh,bw))):
             for k in wins:
                 t = heads[k]
@@ -142,6 +144,7 @@ class Network:
                     flags |= 64 << dst
                     outputs[dst] = 8*vc+t.value
                     completed += t.last
+                    remote_done += t.last and k[0]!=i
                     assert self.sent[k,dst].popleft() == t.value
         await self.pins(words, returns, flags, outputs)
         self.packets += completed
@@ -155,6 +158,24 @@ class Network:
         for j,n in enumerate((len(outputs), completed, len(ae)+len(be)>len(ap)+len(bp),
                               stalled, starved, len(outputs)-vc1, vc1)):
             self.events[j] += n
+        # Count arrivals at the receiving queues. A transfer on a bank
+        # with no free token is a replacement of the old head.
+        links = [(src,v) for src in (0,1) for port,v in arrivals[1-src] if port==src]
+        reused = 0
+        internal_wait = False
+        for src,(node,heads,receiver_wins) in enumerate(((a,ah,bp),(b,bh,ap))):
+            for k,t in heads.items():
+                if k[0]!=src or t.bank//2==src or node.pool[t.bank].free:
+                    continue
+                if k in links:
+                    reused += 1
+                elif not (self.reuse and k in receiver_wins):
+                    internal_wait = True
+        counts = (sum(i==0 for i,v in links),sum(i==1 for i,v in links),
+                  sum(v==0 for i,v in links),sum(v==1 for i,v in links),
+                  internal_wait,reused,completed-remote_done,remote_done)
+        for event,amount in enumerate(counts,8):
+            self.events[event] += amount
         ret = [set(returns) & {0,1}, set(returns) & set(b.pool) & {2,3}]
         # Each receiving VC releases only its own sender's token.
         for src,wins in enumerate((bp, ap)):
@@ -510,6 +531,7 @@ async def network(dut):
         if n.reuse:
             await reuse_cases(n)
             await watchdog_cases(n,n.selectable)
+            await pmu_cases(n)
     # Exhaust external slots, fill both links with distinct header/payload
     # sequences, pause while full, then recover with outstanding packets.
     await n.reset()
@@ -565,7 +587,8 @@ async def network(dut):
         rng = Random(seed)
         await n.capacity(1 if seed == 11 else 2)
         start = n.cycle
-        for event in range(7):
+        events = list(range(7)) + (list(range(8,16)) if n.extended else [])
+        for event in events:
             await n.edge(0x95)
             await n.edge(0xc0+event)
             await n.edge(0x91,event)
@@ -575,7 +598,7 @@ async def network(dut):
             streams = {}
             for i,v in n.external_sources:
                 q = streams[i,v] = deque()
-                for j in range(8):
+                for j in range(8 if event<8 else 4):
                     length = j%4
                     dst = 0 if v and n.vcs==1 else rng.randrange(2)
                     q.append(4*dst+length)
@@ -584,6 +607,7 @@ async def network(dut):
             await n.edge(0x93)
             await n.edge(0x96,(n.cycle-base)%256)
             await n.edge(0x99,(n.events[event]-before)%256)
-        assert n.packets == 56*len(n.external_sources) and n.flits == 140*len(n.external_sources) and n.contests and n.cross
+        packets = (56+32*n.extended)*len(n.external_sources)
+        assert n.packets == packets and 2*n.flits == 5*packets and n.contests and n.cross
         dut._log.info('seed=%d cycles=%d packets=%d flits=%d B contention=%d bidirectional=%d',
                       seed,n.cycle-start,n.packets,n.flits,n.contests,n.cross)
