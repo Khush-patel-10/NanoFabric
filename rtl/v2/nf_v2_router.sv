@@ -2,6 +2,7 @@
 module nf_v2_router #(`NF_V2_PARAMS,
     // Both cores use the same LINK_DEPTH for receive slots and transmit tokens.
     parameter int LINK_DEPTH = 1, LINK_VCS = 1,
+    parameter bit ENABLE_CREDIT_REUSE = 0,
     parameter logic [1:0] LINK = 0) (
     input logic clk, rst_n, pause,
     input logic [1:0] cfg_mode,
@@ -47,7 +48,11 @@ module nf_v2_router #(`NF_V2_PARAMS,
     logic [B-1:0] available, debit, reserve_credit;
     wire [B-1:0] excess, outstanding;
     assign occupied = valid;
-    assign released = pop;
+    // A return is irrevocable before either router grants a replacement.
+    // Only link-input releases leave this core. No refill can release one.
+    wire [N-1:0] ordinary = first | second;
+    wire [N-1:0] refill;
+    assign released = ordinary;
     // Active packet contexts also represent output reservations across gaps.
     assign quiescent = !(|valid || |active || |outstanding);
     wire [V-1:0] double_owner;
@@ -134,7 +139,20 @@ module nf_v2_router #(`NF_V2_PARAMS,
     logic [QW-1:0] secondary_cursor;
     nf_v2_rr #(.N(N)) secondary_rr (.requests(compatible), .urgent, .congested, .spare,
                                    .cursor(secondary_cursor), .winner(second));
-    assign pop = first | second;
+    // The opposite endpoint is the only input that can transmit on
+    // link D. The link input always goes local, so this single busy
+    // check protects both the physical input and the link output.
+    for (genvar q=0; q<N; q++) begin : replacement
+        localparam int I = q/V, D = 1-I, K = D*V + q%V;
+        if (ENABLE_CREDIT_REUSE && LINK[D] && LINK_DEPTH == 1 && q%V < LINK_VCS) begin : enabled
+            // The receiver can pop only one VC on this input per edge.
+            assign refill[q] = run && requesting[q] && dest[q] == DW'(D) &&
+                               !(|ordinary[I*V+:V]) && !available[K] && returns[K];
+        end else begin : disabled
+            assign refill[q] = 1'b0;
+        end
+    end
+    assign pop = ordinary | refill;
     // Ownership persists across empty FIFO gaps. Contending headers are legal.
     for (genvar v=0; v<V; v++) begin : ownership_check
         assign double_owner[v] = active[v] && active[V+v] && dest[v] == dest[V+v];
@@ -241,7 +259,7 @@ module nf_v2_router #(`NF_V2_PARAMS,
             assign outstanding[K] = free_count != (LINK[d] ? WIDTH'(LIMIT) : WIDTH'(capacity));
             // A competing header behind an existing reservation cannot
             // start this timer. A missing owner payload cannot start it either.
-            assign credit_wait[K] = !available[K] &&
+            assign credit_wait[K] = !available[K] && !debit[K] &&
                 ((requesting[v] && dest[v] == DW'(d)) ||
                  (requesting[V+v] && dest[V+v] == DW'(d)));
             wire give = run && returns[K] && outstanding[K];
@@ -264,7 +282,7 @@ module nf_v2_router #(`NF_V2_PARAMS,
         count_pair = {&pair, ^pair};
     endfunction
     assign pmu_events = {count_pair(vc1_sent), count_pair(vc0_sent),
-                         1'b0, |(valid & ~credited),
+                         1'b0, |(valid & ~credited & ~refill),
                          1'b0, |(valid & ~pop),
                          1'b0, |(eligible & ~pop),
                          count_pair(completed), count_pair(out_valid)};

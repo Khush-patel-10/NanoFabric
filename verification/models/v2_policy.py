@@ -50,10 +50,10 @@ class PolicyModel(Model):
             chosen.extend(others[:1])
         return heads, eligible, chosen
 
-    def advance(self, arrivals, winners, returns, cycle, latency):
+    def advance(self, arrivals, winners, returns, cycle, latency, refills=()):
         self.epoch += 1
         for k in self.ids:
-            if self.mode!=3 or not self.q[k] or k in winners:
+            if self.mode!=3 or not self.q[k] or k in winners or k in refills:
                 self.since[k] = self.epoch
         if self.mode==1 and len(winners)==2:
             i,v = winners[1]
@@ -67,6 +67,6 @@ class PolicyModel(Model):
             self.used = self.used+1 if self.order[0]==k else 1
             if self.mode!=1 or self.used>=self.weights[k]:
                 self.used = 0
-        super().advance(arrivals,winners,returns,cycle,latency)
+        super().advance(arrivals,winners,returns,cycle,latency,refills)
         if winners and self.used:
             self.order.rotate(1)  # continue the winning visit

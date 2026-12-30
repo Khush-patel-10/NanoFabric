@@ -5,7 +5,7 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
     parameter int WATCHDOG_WIDTH = 3,
     parameter int CYCLE_CNT_WIDTH = 8, EVENT_CNT_WIDTH = 8, NUM_EVENT_CNTS = 1,
     parameter int LINK_DEPTH = 1, B_VCS = 2,
-    parameter bit NETWORK = 1
+    parameter bit ENABLE_CREDIT_REUSE = 1, NETWORK = 1
 ) (
 `ifdef NF_V2_EVAL
     // Simulation and sizing harness only. The TT build never defines this.
@@ -234,7 +234,7 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
     wire [2*BANKS-1:0] a_low, a_high, a_owner;
     wire [13:0] a_events;
     wire a_idle, a_fault, a_alloc;
-    nf_v2_router #(.LINK_DEPTH(LINK_DEPTH), .LINK_VCS(NETWORK ? B_VCS : 1), .LINK(NETWORK ? 2'b10 : 2'b00), .NUM_INPUTS(NUM_INPUTS), .NUM_OUTPUTS(NUM_OUTPUTS),
+    nf_v2_router #(.ENABLE_CREDIT_REUSE(ENABLE_CREDIT_REUSE), .LINK_DEPTH(LINK_DEPTH), .LINK_VCS(NETWORK ? B_VCS : 1), .LINK(NETWORK ? 2'b10 : 2'b00), .NUM_INPUTS(NUM_INPUTS), .NUM_OUTPUTS(NUM_OUTPUTS),
         .FLIT_WIDTH(FLIT_WIDTH), .NUM_VCS(NUM_VCS), .FIFO_DEPTH(FIFO_DEPTH),
         .CREDIT_DEPTH(CREDIT_DEPTH), .WEIGHT_WIDTH(WEIGHT_WIDTH),
         .ENABLE_WRR(ENABLE_WRR), .ENABLE_QOS(ENABLE_QOS),
@@ -302,7 +302,7 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
         assign a_valid = {b_tx[0],in_valid[0]};
         assign a_vc = {b_tag[0],in_vc[0]};
         assign a_returns = {2'(b_pop[0+:B_VCS]),returns[1:0]};
-        nf_v2_router #(.LINK_DEPTH(LINK_DEPTH), .LINK_VCS(B_VCS), .LINK(2'b01), .NUM_VCS(B_VCS), .FIFO_DEPTH(1),
+        nf_v2_router #(.ENABLE_CREDIT_REUSE(ENABLE_CREDIT_REUSE), .LINK_DEPTH(LINK_DEPTH), .LINK_VCS(B_VCS), .LINK(2'b01), .NUM_VCS(B_VCS), .FIFO_DEPTH(1),
             .CREDIT_DEPTH(CREDIT_DEPTH), .ENABLE_WRR(0), .ENABLE_QOS(0),
             .ENABLE_AGING(0), .ENABLE_ADAPTIVE(0)) router_b (
             .clk, .rst_n, .pause, .cfg_mode(2'b0), .cfg_high(2'b0),

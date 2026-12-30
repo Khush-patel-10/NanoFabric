@@ -18,6 +18,7 @@ class Network:
         self.depth = int(os.getenv('LINK_DEPTH', '1'))
         self.vcs = int(os.getenv('B_VCS', '2'))
         self.external_sources = [(0,0),(0,1)] + [(1,v) for v in range(self.vcs)]
+        self.reuse = os.getenv('REUSE','1')=='1' and self.depth==1
         self.dut = dut
         self.link = ConfigLink(dut)
         self.edge = self.link.edge
@@ -102,11 +103,17 @@ class Network:
             await self.edge(0xb4, credits)
             await self.edge(0xb5, ctx)
 
+    def plan(self):
+        a,b = self.a.schedule(),self.b.schedule()
+        extra = (self.a.replacements(0,a[0],a[2],b[2]),
+                 self.b.replacements(1,b[0],b[2],a[2])) if self.reuse else ([],[])
+        return a,b,extra
+
     async def tick(self, x=None, y=None, returns=(), delay=1):
         a, b = self.a, self.b
         words = [x,y]
-        ah, ae, aw = a.schedule()
-        bh, be, bw = b.schedule()
+        (ah,ae,ap),(bh,be,bp),extra = self.plan()
+        aw,bw = ap+extra[0],bp+extra[1]
         arrivals = [{}, {}]
         flags = 0
         for i,(node,wins,item) in enumerate(((a,aw,x),(b,bw,y))):
@@ -138,22 +145,23 @@ class Network:
         self.packets += completed
         self.flits += len(outputs)
         self.cross += int(any(i==0 for i,v in arrivals[1]) and any(i==1 for i,v in arrivals[0]))
-        self.contests += int(len(be) > len(bw))
+        self.contests += int(len(be) > len(bp))
         stalled = len(ah)+len(bh) > len(aw)+len(bw)
-        starved = any(not node.pool[t.bank].free for node,h in ((a,ah),(b,bh)) for t in h.values())
+        starved = any(not node.pool[t.bank].free and k not in extra[i]
+                      for i,(node,h) in enumerate(((a,ah),(b,bh))) for k,t in h.items())
         vc1 = sum(s>>3 for s in outputs.values())
-        for j,n in enumerate((len(outputs), completed, len(ae)+len(be)>len(aw)+len(bw),
+        for j,n in enumerate((len(outputs), completed, len(ae)+len(be)>len(ap)+len(bp),
                               stalled, starved, len(outputs)-vc1, vc1)):
             self.events[j] += n
         ret = [set(returns) & {0,1}, set(returns) & set(b.pool) & {2,3}]
         # Each receiving VC releases only its own sender's token.
-        for src,wins in enumerate((bw, aw)):
+        for src,wins in enumerate((bp, ap)):
             for port,v in wins:
                 if port == src:
                     ret[src].add(2*(1-src)+v)
                     self.replacements[src] += (port,v) in arrivals[1-src]
-        for i,(node,wins) in enumerate(((a,aw),(b,bw))):
-            node.advance(arrivals[i], wins, ret[i], self.cycle, dict.fromkeys(node.pool,delay))
+        for i,(node,wins) in enumerate(((a,ap),(b,bp))):
+            node.advance(arrivals[i], wins, ret[i], self.cycle, dict.fromkeys(node.pool,delay),extra[i])
             for k,f in arrivals[i].items():
                 if k[0] == i:
                     self.sent[k,node.q[k][0].bank//2].append(f)
@@ -162,6 +170,16 @@ class Network:
             assert len(b.pool[v].in_flight) == len(a.q[1,v])
         self.cycle += 1
         return flags, outputs
+
+    def due(self, words):
+        # An active lane can piggyback only one return. Retire the oldest
+        # pending token first and leave any second token in flight.
+        returns = set()
+        for i,word in enumerate(words):
+            banks = [k for k,p in self.external.items() if k//2==i and p.due(self.cycle)]
+            banks.sort(key=lambda k:self.external[k].in_flight[0][1])
+            returns.update(banks if word is None else banks[:1])
+        return returns
 
     async def stream(self, pending, rng=None, mode=0):
         start = self.cycle
@@ -384,14 +402,16 @@ async def dual_cases(n):
     contests = [0,0]
     for _ in range(66):
         offers = []
-        for i,m in enumerate((n.a,n.b)):
-            _,eligible,wins = m.schedule()
+        plans = n.plan()
+        for i in (0,1):
+            _,eligible,grants = plans[i]
+            wins = grants + plans[2][i]
             contests[i] += sum(k[0]!=i for k in eligible)==2
             chosen = [v for port,v in wins if port==i]
             offers.append((chosen[0],4*(1-i)) if chosen else None)
             if chosen:
                 served[i][chosen[0]] += 1
-        await n.tick(*offers,returns={k for k,p in n.external.items() if p.due(n.cycle)})
+        await n.tick(*offers, returns=n.due(offers))
     assert all(abs(x-y)<=1 and min(x,y)>=31 for x,y in served), served
     if n.depth==2:
         assert min(contests)>50, contests
@@ -401,28 +421,75 @@ async def dual_cases(n):
     # Force fixed VC1 and alternating VC traffic independently of RR.
     for remote in (False, True):
         for alternating in (False,True):
-            await n.reset()
-            times = [[],[]]
-            sent = [0,0]
-            for step in range(300):
-                words = []
-                for i in (0,1):
-                    count = sent[i]
-                    v = count%2 if alternating else 1
-                    words.append((v,4*(i^remote)) if count<128 else None)
-                flags,outputs = await n.tick(*words,returns={k for k,p in n.external.items() if p.due(n.cycle)})
-                for i in (0,1):
-                    sent[i] += bool(flags & (16<<i))
-                    if i in outputs:
-                        times[i].append(step)
-                if n.flits == 256:
-                    break
-            interval = 2 if remote and n.depth==1 and not alternating else 1
-            assert times == [[1+remote+interval*j for j in range(128)]]*2
-            n.dut._log.info('VC=%s remote=%d latency=%d clocks, %.2f total flits/clock',
-                            'alternating' if alternating else '1', remote,times[0][0],
-                            254/(times[0][-1]-times[0][0]))
-            await n.stream({})
+            for sources in ((0,), (1,), (0,1)):
+                await benchmark(n, remote, alternating, sources)
+
+
+async def benchmark(n, remote, alternating, sources):
+    await n.reset()
+    times = [[],[]]
+    sent = [0,0]
+    for step in range(300):
+        words = [None,None]
+        for i in sources:
+            v = sent[i]%2 if alternating else 1
+            if sent[i]<128:
+                words[i] = (v,4*(i^remote))
+        flags,outputs = await n.tick(*words,returns=n.due(words))
+        for i in (0,1):
+            sent[i] += bool(flags & (16<<i))
+            if i in outputs:
+                times[i].append(step)
+        if n.flits == 128*len(sources):
+            break
+    interval = 2 if remote and n.depth==1 and not alternating and not n.reuse else 1
+    for i in sources:
+        assert times[i^remote] == [1+remote+interval*j for j in range(128)]
+    observed = times[sources[0]^remote]
+    n.dut._log.info('VC=%s remote=%d sources=%s latency=%d clocks, %.2f total flits/clock',
+                    'alternating' if alternating else '1',remote,sources,observed[0],
+                    127*len(sources)/(observed[-1]-observed[0]))
+    await n.stream({})
+
+
+async def reuse_cases(n):
+    for mode in range(4):
+        # While the receiver is blocked, queue a VC0 refill and a normal
+        # VC1 send. The receiver's external return cannot bypass zero.
+        await n.reset()
+        await n.policy(mode)
+        await n.capacity(1)
+        await n.tick((0,4),(0,4))
+        await n.tick((0,4))
+        await n.tick((1,4),returns={2})
+        await n.diagnostics()
+        a,b,extra = n.plan()
+        assert a[2]==[(0,1)] and b[2]==[(0,0)] and not any(extra)
+        flags,_ = await n.tick((0,4))
+        assert not flags & 16  # previously buffered VC0 still holds its slot
+        await n.diagnostics()
+        await n.stream({(0,0):deque([4])})
+
+        # Both senders can replace while both receiving inputs drain.
+        # Pause on this boundary, then require the same decision on resume.
+        await n.reset()
+        await n.policy(mode)
+        await n.edge(0x89)
+        await n.tick((0,7),(0,3))
+        await n.tick((0,5),(0,1))
+        await n.diagnostics()
+        await n.edge(0x85)
+        for j in range(3):
+            _,_,extra = n.plan()
+            assert extra == ([(0,0)],[(1,0)])
+            words = [(0,6+j),(0,2+j)] if j<2 else [None,None]
+            flags,_ = await n.tick(*words,returns=n.due(words))
+            assert flags == (240 if j<2 else 192)
+            await n.diagnostics()
+            await n.edge(0x85)
+        await n.stream({})
+        assert n.replacements == [3,3]
+    n.dut._log.info('reuse=simultaneous in all four modes, conflicts and pauses checked')
 
 
 @cocotb.test()
@@ -433,6 +500,8 @@ async def network(dut):
     await directed(n)
     if n.vcs==2:
         await dual_cases(n)
+        if n.reuse:
+            await reuse_cases(n)
     # Exhaust external slots, fill both links with distinct header/payload
     # sequences, pause while full, then recover with outstanding packets.
     await n.reset()
@@ -450,9 +519,11 @@ async def network(dut):
     await n.diagnostics()
     await n.stream({(0,0):deque(range(n.depth,3)), (1,0):deque(7-i for i in range(n.depth,3))})
 
-    for remote, sources in ((False,(0,1)), (True,(0,)), (True,(1,)), (True,(0,1))):
+    for remote, sources in ((False,(0,1)), (False,(0,)), (False,(1,)), (True,(0,)), (True,(1,)), (True,(0,1))):
         await n.reset()
         await n.edge(0x92)
+        if n.reuse:
+            await n.edge(0x89)  # A successful reuse must never trip the timer.
         start = n.cycle
         # 32 maximum-length packets per active source with changing payloads.
         pending = {}
@@ -462,12 +533,12 @@ async def network(dut):
                 pending[i,0].extend((4*(i^remote)+3, j%8, 7-j%8, i))
         times = await n.stream(pending)
         latency = 1 + remote
-        interval = 2 if remote and n.depth == 1 else 1
+        interval = 2 if remote and n.depth == 1 and not n.reuse else 1
         expected = [latency+j*interval for j in range(128)]
         for i in sources:
             assert times[i^remote] == expected
         assert n.packets == 32*len(sources)
-        assert n.replacements == [127 if remote and n.depth==2 and i in sources else 0
+        assert n.replacements == [127 if remote and (n.depth==2 or n.reuse) and i in sources else 0
                                   for i in range(2)]
         await n.edge(0x93)
         await n.edge(0x99,n.flits%256)

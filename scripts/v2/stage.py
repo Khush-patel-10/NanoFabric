@@ -60,7 +60,7 @@ if profile=='P6':
                     ENABLE_AGING=1,ENABLE_ADAPTIVE=1,ENABLE_CONFIG=1,ENABLE_PMU=1,ENABLE_ERROR=1,
                     ENABLE_RUNTIME_VC=1,ENABLE_QOS_MAP=1,ENABLE_DIAG=1,
                     ENABLE_WATCHDOG=1,ENABLE_DYNAMIC_CREDIT=1,WATCHDOG_WIDTH=3,
-                    CYCLE_CNT_WIDTH=8,EVENT_CNT_WIDTH=8,NUM_EVENT_CNTS=1,LINK_DEPTH=1,B_VCS=2,NETWORK=1)
+                    CYCLE_CNT_WIDTH=8,EVENT_CNT_WIDTH=8,NUM_EVENT_CNTS=1,LINK_DEPTH=1,B_VCS=2,ENABLE_CREDIT_REUSE=1,NETWORK=1)
     assert {k:int(n) for k,n in re.findall(r'(\w+)\s*=\s*(\d+)',top)} == expected
 subprocess.run(['verilator','--lint-only','-Wall','--top-module',TOP,*files],cwd=src,check=True)
 subprocess.run(['yosys','-q','-p','read_verilog -sv '+' '.join(files)+

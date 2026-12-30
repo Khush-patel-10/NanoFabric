@@ -10,7 +10,7 @@ if args.synth:
     from map import measure
     dest = REPORT/'phase7d'
     dest.mkdir(exist_ok=True, parents=True)
-    measure('P6', TOP, label='network', overrides='-set NETWORK 1 -set B_VCS 1 -set LINK_DEPTH 1', dest=dest)
+    measure('P6', TOP, label='network', overrides='-set NETWORK 1 -set ENABLE_CREDIT_REUSE 0 -set B_VCS 1 -set LINK_DEPTH 1', dest=dest)
 else:
     work = BUILD/'phase7d'/('baseline' if args.baseline else 'network')
     options = ['RUNTIME=1','PMU=P6','NF_ERROR=1','NF_RES=on','NF_CREDIT=on']

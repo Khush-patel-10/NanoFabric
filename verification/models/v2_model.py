@@ -45,24 +45,46 @@ class Model:
                     break
         return heads, eligible, winners
 
-    def advance(self, arrivals, winners, returns, cycle, latency):
+    def replacements(self, src, heads, wins, peer_wins):
+        # Match released receive slots to unscheduled heads. Use both original
+        # schedules and both resource sets, independently of the RTL shortcut.
+        extra = []
+        for k,t in heads.items():
+            if k[0]!=src or t.bank//2==src or k not in peer_wins:
+                continue
+            if any(w[0]==src or heads[w].bank//2!=src for w in wins):
+                continue
+            if self.pool[t.bank].free:
+                continue
+            owner = self.owner.get(t.bank)
+            if (t.start and owner is None) or (not t.start and owner==k):
+                extra.append(k)
+        assert len(extra)<=1
+        return extra
+
+    def advance(self, arrivals, winners, returns, cycle, latency, refills=()):
         sent = set()
-        for k in winners:
+        recycled = {self.q[k][0].bank for k in refills}
+        for k in (*winners, *refills):
             f = self.q[k].popleft()
             sent.add(f.bank)
             if f.last:
                 self.owner.pop(f.bank, None)
             else:
                 self.owner[f.bank] = k
+        if self.link_rr:
+            for i,v in (*winners, *refills):
+                self.turn[i] = 1-v
         if winners:
-            if self.link_rr:
-                for i,v in winners:
-                    self.turn[i] = 1-v
             if self.link_rr and getattr(self, 'mode', 0)==0:
                 self.order.rotate(-self.order.index((1-winners[0][0],0)))
             else:
                 self.order.rotate(-self.order.index(winners[0])-1)
         for b, pool in self.pool.items():
+            if b in recycled:
+                # Retire the previous token before reissuing the exact slot.
+                assert b in returns and not pool.free and len(pool.in_flight)==1
+                pool.advance(False, True, cycle, latency[b], False, False)
             # Filter a spurious pulse before the V1 token model sees a send.
             pool.advance(b in sent, b in returns and bool(pool.in_flight),
                          cycle, latency[b], False, False)
