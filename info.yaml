@@ -2,8 +2,7 @@ project:
   title: NanoFabric V2
   author: Khush
   discord: ''
-  description: Dual-router NoC with local VC1, bidirectional VC0 links and performance
-    counters
+  description: Dual-router NoC with dual-VC bidirectional links and performance counters
   language: SystemVerilog
   clock_hz: 50000000
   tiles: 1x1

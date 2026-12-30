@@ -5,7 +5,7 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
     parameter bit ENABLE_WATCHDOG = 1, ENABLE_DYNAMIC_CREDIT = 1,
     parameter int WATCHDOG_WIDTH = 3,
     parameter int CYCLE_CNT_WIDTH = 8, EVENT_CNT_WIDTH = 8, NUM_EVENT_CNTS = 1,
-    parameter int LINK_DEPTH = 2,
+    parameter int LINK_DEPTH = 1, B_VCS = 2,
     parameter bit NETWORK = 1
 ) (
 `ifdef NF_V2_EVAL
@@ -170,14 +170,20 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
     wire fifo_read = resource && ENABLE_DIAG && addr == 1;
     wire credit_read = resource && ENABLE_DIAG && addr == 2;
     wire owner_read = resource && ENABLE_DIAG && addr == 3;
+    localparam bit DUAL_LINK = NETWORK && B_VCS == 2;
+    wire [7:0] link_credits, link_context;
+    wire link_read = resource && ENABLE_DIAG && DUAL_LINK && addr == 4;
+    wire context_read = resource && ENABLE_DIAG && DUAL_LINK && addr == 5;
     wire upper_read = resource && ENABLE_DIAG && CREDIT_DEPTH > 3 && addr == 4;
     wire resource_ok = vc_write || qos_write || status_read || fifo_read ||
-                       credit_read || owner_read || upper_read;
+                       credit_read || owner_read || upper_read || link_read || context_read;
     assign resource_data = {8{rst_n}} & (
         ({8{status_read}} & {4'b0,quiescent,cfg_high,dual}) |
         ({8{fifo_read}}   & 8'(occupied)) |
         ({8{credit_read}} & 8'(credit_low)) |
         ({8{owner_read}}  & 8'(owner_mask)) |
+        ({8{link_read}}    & link_credits) |
+        ({8{context_read}} & link_context) |
         ({8{upper_read}}  & 8'(credit_high)));
     wire _unused = &{1'b0, ena, uio_in[7:4], busy_reject, resource_ok, credit_command,
                      credit_wait, clear_errors, timeout_event};
@@ -192,10 +198,10 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         wire [3:0] symbol = ui_in[4*i+:4];
         assign in_valid[i] = (|op) && (dual || !in_vc[i]) && !reject[i];
         assign {in_vc[i], in_data[3*i+:3]} = symbol;
-        assign invalid_vc[i] = reject[i] || ((!dual || (NETWORK && i == 1)) && !pause &&
+        assign invalid_vc[i] = reject[i] || ((!dual || (NETWORK && !DUAL_LINK && i == 1)) && !pause &&
             (((|op) && in_vc[i]) || op == 3 || (op == 0 && symbol[3:2] == 0 && symbol[1])));
         for (genvar v=0; v<NUM_VCS; v++) begin : bank
-            assign returns[i*NUM_VCS+v] = (v == 0 || (dual && (!NETWORK || i == 0))) && ((op == 0) ?
+            assign returns[i*NUM_VCS+v] = (v == 0 || (dual && (!NETWORK || DUAL_LINK || i == 0))) && ((op == 0) ?
                 (!(|symbol[3:2]) && symbol[v]) : op == 2'(2+v));
         end
         assign data_out[4*i+:4] = {out_vc[i], out_data[3*i+:3]};
@@ -222,13 +228,14 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         assign error_event = 1'b0;
     end
     wire _unused_event = &{1'b0,error_event};
-    wire [1:0] a_valid, a_vc, a_accept, a_tx, a_tag, a_pop, a_final;
+    wire [1:0] a_valid, a_vc, a_accept, a_tx, a_tag, a_final;
+    wire [BANKS-1:0] a_pop;
     wire [5:0] a_input, a_output;
     wire [BANKS-1:0] a_returns, a_wait, a_occ;
     wire [2*BANKS-1:0] a_low, a_high, a_owner;
     wire [13:0] a_events;
     wire a_idle, a_fault, a_alloc;
-    nf_v2_router #(.LINK_DEPTH(LINK_DEPTH), .LINK(NETWORK ? 2'b10 : 2'b00), .NUM_INPUTS(NUM_INPUTS), .NUM_OUTPUTS(NUM_OUTPUTS),
+    nf_v2_router #(.LINK_DEPTH(LINK_DEPTH), .LINK_VCS(NETWORK ? B_VCS : 1), .LINK(NETWORK ? 2'b10 : 2'b00), .NUM_INPUTS(NUM_INPUTS), .NUM_OUTPUTS(NUM_OUTPUTS),
         .FLIT_WIDTH(FLIT_WIDTH), .NUM_VCS(NUM_VCS), .FIFO_DEPTH(FIFO_DEPTH),
         .CREDIT_DEPTH(CREDIT_DEPTH), .WEIGHT_WIDTH(WEIGHT_WIDTH),
         .ENABLE_WRR(ENABLE_WRR), .ENABLE_QOS(ENABLE_QOS),
@@ -247,6 +254,8 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
     if (!NETWORK) begin : standalone
         wire _unused_link = &{1'b0,a_pop,a_final};
         assign reject = 0;
+        assign link_credits = 0;
+        assign link_context = 0;
         assign a_input = in_data;
         assign a_valid = in_valid;
         assign a_vc = in_vc;
@@ -264,38 +273,44 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         assign owner_mask = a_owner;
         assign credit_wait = a_wait;
     end else begin : network
-        if (NUM_VCS != 2 || FIFO_DEPTH != 1 || CREDIT_DEPTH != 2) begin : bad_profile
+        if ((B_VCS != 1 && B_VCS != 2) || NUM_VCS != 2 || FIFO_DEPTH != 1 || CREDIT_DEPTH != 2) begin : bad_profile
             initial $fatal(1, "Dual-router TT build requires P6");
         end
-        wire [1:0] b_tx, b_tag, b_accept, b_pop, b_final, b_wait, b_occ;
+        wire [1:0] b_tx, b_tag, b_accept, b_final;
+        wire [2*B_VCS-1:0] b_pop, b_wait, b_occ;
         wire [5:0] b_output;
-        wire [3:0] b_low, b_high, b_owner;
+        wire [4*B_VCS-1:0] b_low, b_high, b_owner;
         wire [13:0] b_events;
         wire b_idle, b_fault, b_alloc;
-        // The FIFO can replace its head on a pop. Track packet boundaries
-        // at acceptance so a payload MSB never looks like a new destination.
-        logic [1:0] vc1_left;
-        always_ff @(posedge clk) begin
-            if (!rst_n) vc1_left <= 0;
-            else if (a_accept[0] && in_vc[0])
-                vc1_left <= (|vc1_left) ? vc1_left - 1'b1 : in_data[1:0];
+        if (B_VCS == 1) begin : local_vc1
+            // The FIFO can replace its head on a pop. Track packet boundaries
+            // at acceptance so a payload MSB never looks like a new destination.
+            logic [1:0] vc1_left;
+            always_ff @(posedge clk) begin
+                if (!rst_n) vc1_left <= 0;
+                else if (a_accept[0] && in_vc[0])
+                    vc1_left <= (|vc1_left) ? vc1_left - 1'b1 : in_data[1:0];
+            end
+            assign reject[0] = (|uio_in[1:0]) && in_vc[0] && !(|vc1_left) && in_data[2];
+            assign reject[1] = (|uio_in[3:2]) && in_vc[1];
+        end else begin : all_routes
+            assign reject = 0;
         end
-        assign reject[0] = (|uio_in[1:0]) && in_vc[0] && !(|vc1_left) && in_data[2];
-        assign reject[1] = (|uio_in[3:2]) && in_vc[1];
 
         // A.1 -> B.0 and B.0 -> A.1. A link returns a token only
         // when the receiving head leaves its FIFO on a data edge.
         assign a_input = {b_output[2:0],in_data[2:0]};
         assign a_valid = {b_tx[0],in_valid[0]};
-        assign a_vc = {1'b0,in_vc[0]};
-        assign a_returns = {1'b0,b_pop[0],returns[1:0]};
-        nf_v2_router #(.LINK_DEPTH(LINK_DEPTH), .LINK(2'b01), .NUM_VCS(1), .FIFO_DEPTH(1),
+        assign a_vc = {b_tag[0],in_vc[0]};
+        assign a_returns = {2'(b_pop[0+:B_VCS]),returns[1:0]};
+        nf_v2_router #(.LINK_DEPTH(LINK_DEPTH), .LINK_VCS(B_VCS), .LINK(2'b01), .NUM_VCS(B_VCS), .FIFO_DEPTH(1),
             .CREDIT_DEPTH(CREDIT_DEPTH), .ENABLE_WRR(0), .ENABLE_QOS(0),
             .ENABLE_AGING(0), .ENABLE_ADAPTIVE(0)) router_b (
             .clk, .rst_n, .pause, .cfg_mode(2'b0), .cfg_high(2'b0),
-            .cfg_threshold(3'b0), .cfg_weights(4'b0), .cfg_restart(1'b0),
+            .cfg_threshold(3'b0), .cfg_weights({2*B_VCS*2{1'b0}}), .cfg_restart(1'b0),
             .in_data({in_data[5:3],a_output[5:3]}), .in_valid({in_valid[1],a_tx[1]}),
-            .in_vc(2'b0), .in_accept(b_accept), .returns({returns[2],a_pop[1]}),
+            .in_vc({in_vc[1],a_tag[1]}), .in_accept(b_accept),
+            .returns({returns[2+:B_VCS],a_pop[2+:B_VCS]}),
             .capacity, .new_capacity(CW'(requested)), .load_capacity, .credit_wait(b_wait),
             .out_valid(b_tx), .out_vc(b_tag), .out_data(b_output), .pmu_events(b_events),
             .credit_fault(b_fault), .allocation_fault(b_alloc), .quiescent(b_idle),
@@ -310,16 +325,25 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         assign allocation_fault = a_alloc || b_alloc || (a_tx[1] != b_accept[0])
                                 || (b_tx[0] != a_accept[1]);
         // Preserve B2 availability bits. B1[7:6] indicates two tokens free.
-        assign occupied = {b_low[1],a_low[5],b_owner[0],b_occ[0],b_occ[1],a_occ[2:0]};
-        assign credit_low = {|b_low[1:0],|a_low[5:4],b_low[3:2],a_low[3:0]};
+        assign occupied = {b_low[1],a_low[5],b_owner[0],b_occ[0],b_occ[B_VCS],a_occ[2:0]};
+        assign credit_low = {|b_low[1:0],|a_low[5:4],b_low[2*B_VCS+:2],a_low[3:0]};
         assign credit_high = 0;
-        assign owner_mask = {b_owner[3],a_owner[6:4],b_owner[1],a_owner[2:0]};
-        assign credit_wait = {a_wait[2],b_wait[1],a_wait[1:0]};
+        assign owner_mask = {b_owner[3*B_VCS],a_owner[6:4],b_owner[B_VCS],a_owner[2:0]};
+        assign credit_wait = {a_wait[2],b_wait[B_VCS],a_wait[1:0]};
+        if (B_VCS == 2) begin : vc1_diag
+            assign link_credits = {b_occ[1],a_occ[3],b_low[7:6],b_low[3:2],a_low[7:6]};
+            assign link_context = {3'b0,b_owner[7],b_owner[3],b_owner[1],a_owner[3],b_occ[3]};
+        end else begin : no_vc1_diag
+            assign link_credits = 0;
+            assign link_context = 0;
+        end
         // Count endpoint deliveries once. Combine cycle events across nodes.
         wire [1:0] tx = {b_tx[1],a_tx[0]};
         wire [1:0] done = {b_final[1],a_final[0]};
-        wire [1:0] sent0 = {b_tx[1],a_tx[0] && !a_tag[0]};
-        assign pmu_events = {1'b0,a_tx[0] && a_tag[0], &sent0,^sent0,
+        wire [1:0] tags = {b_tag[1],a_tag[0]};
+        wire [1:0] sent0 = tx & ~tags;
+        wire [1:0] sent1 = tx & tags;
+        assign pmu_events = {&sent1,^sent1, &sent0,^sent0,
                              a_events[9:4] | b_events[9:4], &done,^done, &tx,^tx};
         wire _unused_network = &{1'b0,a_high,b_high,a_wait,b_wait,a_events,b_events,
             a_pop,b_pop,a_final,b_final,b_tag,a_tag,a_owner,b_owner,a_low,b_low,

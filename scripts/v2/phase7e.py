@@ -11,7 +11,7 @@ if opts.synth:
     from map import measure
     dest = REPORT/'phase7e'
     dest.mkdir(exist_ok=True, parents=True)
-    measure('P6', TOP, label='full_link', overrides='-set NETWORK 1', dest=dest)
+    measure('P6', TOP, label='full_link', overrides='-set NETWORK 1 -set B_VCS 1 -set LINK_DEPTH 2', dest=dest)
 else:
     depth = 1 if opts.baseline else 2
     work = BUILD/'phase7e'/f'link{depth}'

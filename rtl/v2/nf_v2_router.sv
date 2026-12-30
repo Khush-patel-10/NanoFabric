@@ -1,7 +1,7 @@
 `include "nf_v2_config.svh"
 module nf_v2_router #(`NF_V2_PARAMS,
     // Both cores use the same LINK_DEPTH for receive slots and transmit tokens.
-    parameter int LINK_DEPTH = 1,
+    parameter int LINK_DEPTH = 1, LINK_VCS = 1,
     parameter logic [1:0] LINK = 0) (
     input logic clk, rst_n, pause,
     input logic [1:0] cfg_mode,
@@ -19,7 +19,8 @@ module nf_v2_router #(`NF_V2_PARAMS,
     output logic [NUM_OUTPUTS-1:0] out_valid, out_vc,
     output logic [NUM_OUTPUTS*FLIT_WIDTH-1:0] out_data,
     output wire [13:0] pmu_events,
-    output wire [1:0] released, final_flit,
+    output wire [NUM_INPUTS*NUM_VCS-1:0] released,
+    output wire [1:0] final_flit,
     output wire credit_fault, allocation_fault, quiescent,
     output wire [NUM_INPUTS*NUM_VCS-1:0] occupied,
     output wire [2*NUM_OUTPUTS*NUM_VCS-1:0] credit_low, credit_high, owner_mask
@@ -31,6 +32,7 @@ module nf_v2_router #(`NF_V2_PARAMS,
     localparam int VW = V > 1 ? $clog2(V) : 1;
     // Only one-bit destination and VC fields are supported on this link.
     if (NUM_INPUTS != 2 || NUM_OUTPUTS != 2 || W != 3 || (V != 1 && V != 2)
+        || LINK_VCS < 1 || LINK_VCS > V
         || (LINK_DEPTH != 1 && LINK_DEPTH != 2)
         || WEIGHT_WIDTH < 1 || WEIGHT_WIDTH > 4 || AGE_WIDTH < 1
         || !((FIFO_DEPTH >= 1 && FIFO_DEPTH <= 4) || FIFO_DEPTH == 8)
@@ -45,6 +47,7 @@ module nf_v2_router #(`NF_V2_PARAMS,
     logic [B-1:0] available, debit, reserve_credit;
     wire [B-1:0] excess, outstanding;
     assign occupied = valid;
+    assign released = pop;
     // Active packet contexts also represent output reservations across gaps.
     assign quiescent = !(|valid || |active || |outstanding);
     wire [V-1:0] double_owner;
@@ -55,6 +58,10 @@ module nf_v2_router #(`NF_V2_PARAMS,
     logic [N*AGE_WIDTH-1:0] ages;
     wire adaptive = ENABLE_ADAPTIVE && cfg_mode == 2'b11;
     wire qos = ENABLE_QOS && V == 2 && cfg_mode == 2'b10;
+    // In a dual-link network a secondary grant also spends a VC turn.
+    // Rank each input's preferred eligible VC, then rotate physical inputs.
+    wire link_rr = LINK != 0 && LINK_VCS == 2 && cfg_mode == 0;
+    logic [NUM_INPUTS-1:0] vc_turn;
     logic [NUM_INPUTS-1:0] select_src [0:NUM_OUTPUTS-1];
     logic [W+VW-1:0] src [0:NUM_INPUTS-1], sink [0:NUM_OUTPUTS-1];
 
@@ -62,8 +69,8 @@ module nf_v2_router #(`NF_V2_PARAMS,
         localparam int I = q/V, VC = q%V, PEER = (1-I)*V+VC;
         logic [LW-1:0] remaining;
         logic saved, ready, full;
-        // A link only carries VC0. Its receiving input always exits locally.
-        localparam bit UNUSED = LINK[I] && VC != 0;
+        // A link input always exits locally, independent of the VC tag.
+        localparam bit UNUSED = LINK[I] && VC >= LINK_VCS;
         localparam int SLOTS = LINK[I] && !UNUSED ? LINK_DEPTH : FIFO_DEPTH;
         wire offer = !UNUSED && run && in_valid[I] && in_vc[I] == VW'(VC);
         nf_v2_fifo #(.WIDTH(W), .DEPTH(SLOTS)) fifo (
@@ -74,9 +81,9 @@ module nf_v2_router #(`NF_V2_PARAMS,
         assign active[q] = |remaining;
         // Source-indexed ownership: valid below, saved output above.
         assign owner_mask[q] = active[q];
-        assign owner_mask[N+q] = active[q] && saved;
+        assign owner_mask[N+q] = active[q] && dest[q];
         assign dest[q] = LINK[I] ? DW'(1-I) :
-                         (VC != 0 && LINK != 0) ? DW'(I) :
+                         (VC >= LINK_VCS && LINK != 0) ? DW'(I) :
                          active[q] ? saved : head[q][W-1];
         // A nonzero peer context reserves its (destination, VC) even in a gap.
         wire reserved = active[PEER] && dest[PEER] == dest[q];
@@ -102,7 +109,8 @@ module nf_v2_router #(`NF_V2_PARAMS,
             assign ages[q*AGE_WIDTH+:AGE_WIDTH] = '0;
             assign promoted = 1'b0;
         end
-        assign urgent[q] = promoted || (qos && cfg_high[VC]);
+        wire preferred = vc_turn[I] == VW'(VC) || !(&eligible[I*V+:V]);
+        assign urgent[q] = promoted || (qos && cfg_high[VC]) || (link_rr && preferred);
         always_ff @(posedge clk) begin
             if (!rst_n) begin
                 remaining <= '0;
@@ -193,11 +201,19 @@ module nf_v2_router #(`NF_V2_PARAMS,
     always_ff @(posedge clk) begin
         if (!rst_n) cursor <= '0;
         else for (int q=0; q<N; q++)
-            if (first[q]) cursor <= repeat_turn ? QW'(q) : QW'((q+1)%N);
+            if (first[q]) cursor <= link_rr ? QW'((1-q/V)*V) :
+                                     repeat_turn ? QW'(q) : QW'((q+1)%N);
     end
 
     for (genvar i=0; i<NUM_INPUTS; i++) begin : input_port
-        assign released[i] = pop[i*V];
+        if (LINK != 0 && LINK_VCS == 2) begin : link_turn
+            always_ff @(posedge clk) begin
+                if (!rst_n) vc_turn[i] <= 0;
+                else if (|pop[i*V+:V]) vc_turn[i] <= pop[i*V];
+            end
+        end else begin : no_link_turn
+            assign vc_turn[i] = 0;
+        end
         assign double_grant[i] = (|first[i*V+:V]) && (|second[i*V+:V]);
         assign in_accept[i] = |accepted[i*V+:V];
         assign completed[i] = |(pop[i*V+:V] & last[i*V+:V]);

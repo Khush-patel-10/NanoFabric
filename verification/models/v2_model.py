@@ -21,6 +21,8 @@ class Model:
         self.packet = {k: [] for k in self.ids}
         self.pool = {2*d+v: CreditModel(capacity) for d, v in self.ids}
         self.owner = {}
+        self.link_rr = False
+        self.turn = [0,0]
 
     def schedule(self):
         heads = {k: self.q[k][0] for k in self.order if self.q[k]}
@@ -29,6 +31,9 @@ class Model:
             grantable = f.bank not in self.owner if f.start else self.owner.get(f.bank) == k
             if grantable and self.pool[f.bank].free:
                 eligible.append(k)
+        if self.link_rr and getattr(self, 'mode', 0)==0:
+            port = self.order[0][0]
+            eligible.sort(key=lambda k:(k[0]!=port, k[1]!=self.turn[k[0]]))
         # Enumerate compatible partners in service order, including no partner.
         winners = []
         if eligible:
@@ -50,7 +55,13 @@ class Model:
             else:
                 self.owner[f.bank] = k
         if winners:
-            self.order.rotate(-self.order.index(winners[0])-1)
+            if self.link_rr:
+                for i,v in winners:
+                    self.turn[i] = 1-v
+            if self.link_rr and getattr(self, 'mode', 0)==0:
+                self.order.rotate(-self.order.index((1-winners[0][0],0)))
+            else:
+                self.order.rotate(-self.order.index(winners[0])-1)
         for b, pool in self.pool.items():
             # Filter a spurious pulse before the V1 token model sees a send.
             pool.advance(b in sent, b in returns and bool(pool.in_flight),
