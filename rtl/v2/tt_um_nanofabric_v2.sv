@@ -137,7 +137,7 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         end
         logic [WATCHDOG_WIDTH-1:0] setting;
         // All four assignments change together. An idempotent write is a pause.
-        wire rearm = !rst_n || watch_write || watch_clear || clear_errors ||
+        wire rearm = watch_write || watch_clear || clear_errors ||
                      (group_write && watch_group != ui_in[0]);
         wire [WATCHDOG_WIDTH-1:0] reload = !rst_n ? '0 :
             watch_write ? ui_in[WATCHDOG_WIDTH-1:0] : setting;
@@ -149,12 +149,15 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         for (genvar k=0; k<BANKS; k++) begin : timer
             // Zero saturates and stores the sticky timeout until rearmed.
             logic [WATCHDOG_WIDTH-1:0] left;
-            wire advance = !pause && !rearm && (|left);
-            wire decrement = advance && credit_wait[k];
+            // Keep countdown feedback out of the reset/rearm selection.
+            // A zero count is sticky on data cycles, even after recovery.
+            wire [WATCHDOG_WIDTH-1:0] step = credit_wait[k] ? left - 1'b1 : setting;
             assign timeout[k] = (|setting) && !(|left);
-            assign trip[k] = decrement && left == WATCHDOG_WIDTH'(1);
+            assign trip[k] = rst_n && !pause && credit_wait[k] && left == WATCHDOG_WIDTH'(1);
             always_ff @(posedge clk) begin
-                if (rearm || advance) left <= decrement ? left - 1'b1 : reload;
+                if (!rst_n) left <= '0;
+                else if (rearm) left <= reload;
+                else if (!pause) left <= (|left) ? step : '0;
             end
         end
         assign timeout_event = |trip;
