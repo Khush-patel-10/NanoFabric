@@ -23,6 +23,11 @@ abc.write_text('strash; &get -n; &fraig -x; &put; scorr; dc2; dretime; strash; '
 
 def measure(profile,top,*,label=None,defines='',overrides='',dest=out):
     v,d,c = PROFILES[profile]
+    # Historical sweeps and reports use the standalone TT wrapper.
+    if top == TOP and '-set NETWORK ' not in overrides:
+        overrides += ' -set NETWORK 0'
+        if '-set NUM_EVENT_CNTS ' not in overrides:
+            overrides += ' -set NUM_EVENT_CNTS 2'
     name = f'{label or profile}_{top}'
     flow = f"""
         read_liberty -lib -ignore_miss_func {lib}
@@ -58,7 +63,7 @@ def measure(profile,top,*,label=None,defines='',overrides='',dest=out):
     match = re.search(r'Delay\s*=\s*([.\d]+)\s*ps',path)
     delay = float(match[1]) if match else 'NA'
     warnings = sorted(set(re.findall('^Warning: .*',text,re.M)))
-    detail = f' {label} {defines} {overrides}' if label else ''
+    detail = f' {label} {defines} {overrides}'.rstrip() if label else ''
     (dest/(name+'.txt')).write_text(f'{profile} {top} V={v} FIFO={d} Credit={c}{detail}\n{rev} {lib.name}\n'
         f'LEF {footprint:.4f} um^2\n'+generic+mapped+'\nABC combinational cuts only\n'+path+'\n'+'\n'.join(warnings)+'\n')
     print(name,ff,mn,area,delay,flush=True)

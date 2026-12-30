@@ -3,7 +3,8 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
     parameter bit ENABLE_RUNTIME_VC = 1, ENABLE_QOS_MAP = 1, ENABLE_DIAG = 1,
     parameter bit ENABLE_WATCHDOG = 1, ENABLE_DYNAMIC_CREDIT = 1,
     parameter int WATCHDOG_WIDTH = 3,
-    parameter int CYCLE_CNT_WIDTH = 8, EVENT_CNT_WIDTH = 8, NUM_EVENT_CNTS = 2
+    parameter int CYCLE_CNT_WIDTH = 8, EVENT_CNT_WIDTH = 8, NUM_EVENT_CNTS = 1,
+    parameter bit NETWORK = 1
 ) (
 `ifdef NF_V2_EVAL
     // Simulation and sizing harness only. The TT build never defines this.
@@ -71,7 +72,7 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
     localparam bit VC_CTRL = ENABLE_RUNTIME_VC && NUM_VCS == 2;
     localparam bit QOS_CTRL = ENABLE_QOS_MAP && ENABLE_QOS && NUM_VCS == 2;
     wire quiescent;
-    wire [2*NUM_VCS-1:0] occupied;
+    wire [7:0] occupied;
     wire [4*NUM_VCS-1:0] credit_low, credit_high, owner_mask;
     logic dual;
     logic [1:0] cfg_high;
@@ -181,17 +182,18 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
     wire [1:0] in_valid, in_vc, out_vc;
     wire [5:0] in_data, out_data;
     wire [2*NUM_VCS-1:0] returns;
+    wire [1:0] reject;
     assign uio_oe = 8'hf0;
     assign uio_out[3:0] = 0;
     for (genvar i=0; i<2; i++) begin : lane
         wire [1:0] op = uio_in[2*i+:2];
         wire [3:0] symbol = ui_in[4*i+:4];
-        assign in_valid[i] = (|op) && (dual || !in_vc[i]);
+        assign in_valid[i] = (|op) && (dual || !in_vc[i]) && !reject[i];
         assign {in_vc[i], in_data[3*i+:3]} = symbol;
-        assign invalid_vc[i] = !dual && !pause &&
-            (((|op) && in_vc[i]) || op == 3 || (op == 0 && symbol[3:2] == 0 && symbol[1]));
+        assign invalid_vc[i] = reject[i] || ((!dual || (NETWORK && i == 1)) && !pause &&
+            (((|op) && in_vc[i]) || op == 3 || (op == 0 && symbol[3:2] == 0 && symbol[1])));
         for (genvar v=0; v<NUM_VCS; v++) begin : bank
-            assign returns[i*NUM_VCS+v] = (v == 0 || dual) && ((op == 0) ?
+            assign returns[i*NUM_VCS+v] = (v == 0 || (dual && (!NETWORK || i == 0))) && ((op == 0) ?
                 (!(|symbol[3:2]) && symbol[v]) : op == 2'(2+v));
         end
         assign data_out[4*i+:4] = {out_vc[i], out_data[3*i+:3]};
@@ -218,17 +220,106 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
         assign error_event = 1'b0;
     end
     wire _unused_event = &{1'b0,error_event};
-    nf_v2_router #(.NUM_INPUTS(NUM_INPUTS), .NUM_OUTPUTS(NUM_OUTPUTS),
+    wire [1:0] a_valid, a_vc, a_accept, a_tx, a_tag, a_pop, a_final;
+    wire [5:0] a_input, a_output;
+    wire [BANKS-1:0] a_returns, a_wait, a_occ;
+    wire [2*BANKS-1:0] a_low, a_high, a_owner;
+    wire [13:0] a_events;
+    wire a_idle, a_fault, a_alloc;
+    nf_v2_router #(.LINK(NETWORK ? 2'b10 : 2'b00), .NUM_INPUTS(NUM_INPUTS), .NUM_OUTPUTS(NUM_OUTPUTS),
         .FLIT_WIDTH(FLIT_WIDTH), .NUM_VCS(NUM_VCS), .FIFO_DEPTH(FIFO_DEPTH),
         .CREDIT_DEPTH(CREDIT_DEPTH), .WEIGHT_WIDTH(WEIGHT_WIDTH),
         .ENABLE_WRR(ENABLE_WRR), .ENABLE_QOS(ENABLE_QOS),
         .AGE_WIDTH(AGE_WIDTH), .ENABLE_AGING(ENABLE_AGING),
         .ENABLE_ADAPTIVE(ENABLE_ADAPTIVE)) router (
         .cfg_mode, .cfg_high, .cfg_weights, .cfg_threshold, .cfg_restart,
-        .clk, .rst_n, .pause, .in_data, .in_valid, .in_vc,
-        .in_accept(uio_out[5:4]), .returns, .out_valid(uio_out[7:6]),
-        .capacity, .new_capacity(CW'(requested)), .load_capacity, .credit_wait,
-        .out_vc, .out_data, .pmu_events, .credit_fault, .allocation_fault,
-        .quiescent, .occupied, .credit_low, .credit_high, .owner_mask
+        .clk, .rst_n, .pause, .in_data(a_input), .in_valid(a_valid), .in_vc(a_vc),
+        .in_accept(a_accept), .returns(a_returns), .out_valid(a_tx),
+        .capacity, .new_capacity(CW'(requested)), .load_capacity, .credit_wait(a_wait),
+        .out_vc(a_tag), .out_data(a_output), .pmu_events(a_events),
+        .credit_fault(a_fault), .allocation_fault(a_alloc), .quiescent(a_idle),
+        .occupied(a_occ), .credit_low(a_low), .credit_high(a_high), .owner_mask(a_owner),
+        .released(a_pop), .final_flit(a_final)
     );
+
+    if (!NETWORK) begin : standalone
+        wire _unused_link = &{1'b0,a_pop,a_final};
+        assign reject = 0;
+        assign a_input = in_data;
+        assign a_valid = in_valid;
+        assign a_vc = in_vc;
+        assign a_returns = returns;
+        assign uio_out[7:4] = {a_tx,a_accept};
+        assign out_vc = a_tag;
+        assign out_data = a_output;
+        assign pmu_events = a_events;
+        assign credit_fault = a_fault;
+        assign allocation_fault = a_alloc;
+        assign quiescent = a_idle;
+        assign occupied = 8'(a_occ);
+        assign credit_low = a_low;
+        assign credit_high = a_high;
+        assign owner_mask = a_owner;
+        assign credit_wait = a_wait;
+    end else begin : network
+        if (NUM_VCS != 2 || FIFO_DEPTH != 1 || CREDIT_DEPTH != 2) begin : bad_profile
+            initial $fatal(1, "Dual-router TT build requires P6");
+        end
+        wire [1:0] b_tx, b_tag, b_accept, b_pop, b_final, b_wait, b_occ;
+        wire [5:0] b_output;
+        wire [3:0] b_low, b_high, b_owner;
+        wire [13:0] b_events;
+        wire b_idle, b_fault, b_alloc;
+        // The FIFO can replace its head on a pop. Track packet boundaries
+        // at acceptance so a payload MSB never looks like a new destination.
+        logic [1:0] vc1_left;
+        always_ff @(posedge clk) begin
+            if (!rst_n) vc1_left <= 0;
+            else if (a_accept[0] && in_vc[0])
+                vc1_left <= (|vc1_left) ? vc1_left - 1'b1 : in_data[1:0];
+        end
+        assign reject[0] = (|uio_in[1:0]) && in_vc[0] && !(|vc1_left) && in_data[2];
+        assign reject[1] = (|uio_in[3:2]) && in_vc[1];
+
+        // A.1 -> B.0 and B.0 -> A.1. A link returns a token only
+        // when the receiving head leaves its FIFO on a data edge.
+        assign a_input = {b_output[2:0],in_data[2:0]};
+        assign a_valid = {b_tx[0],in_valid[0]};
+        assign a_vc = {1'b0,in_vc[0]};
+        assign a_returns = {1'b0,b_pop[0],returns[1:0]};
+        nf_v2_router #(.LINK(2'b01), .NUM_VCS(1), .FIFO_DEPTH(1),
+            .CREDIT_DEPTH(CREDIT_DEPTH), .ENABLE_WRR(0), .ENABLE_QOS(0),
+            .ENABLE_AGING(0), .ENABLE_ADAPTIVE(0)) router_b (
+            .clk, .rst_n, .pause, .cfg_mode(2'b0), .cfg_high(2'b0),
+            .cfg_threshold(3'b0), .cfg_weights(4'b0), .cfg_restart(1'b0),
+            .in_data({in_data[5:3],a_output[5:3]}), .in_valid({in_valid[1],a_tx[1]}),
+            .in_vc(2'b0), .in_accept(b_accept), .returns({returns[2],a_pop[1]}),
+            .capacity, .new_capacity(CW'(requested)), .load_capacity, .credit_wait(b_wait),
+            .out_valid(b_tx), .out_vc(b_tag), .out_data(b_output), .pmu_events(b_events),
+            .credit_fault(b_fault), .allocation_fault(b_alloc), .quiescent(b_idle),
+            .occupied(b_occ), .credit_low(b_low), .credit_high(b_high), .owner_mask(b_owner),
+            .released(b_pop), .final_flit(b_final)
+        );
+        assign uio_out[7:4] = {b_tx[1],a_tx[0],b_accept[1],a_accept[0]};
+        assign out_data = {b_output[5:3],a_output[2:0]};
+        assign out_vc = {b_tag[1],a_tag[0]};
+        assign quiescent = a_idle && b_idle;
+        assign credit_fault = a_fault || b_fault;
+        assign allocation_fault = a_alloc || b_alloc || (a_tx[1] != b_accept[0])
+                                || (b_tx[0] != a_accept[1]);
+        assign occupied = {2'b0,b_owner[0],b_occ[0],b_occ[1],a_occ[2:0]};
+        assign credit_low = {b_low[0],a_low[4],b_low[3:2],a_low[3:0]};
+        assign credit_high = 0;
+        assign owner_mask = {b_owner[3],a_owner[6:4],b_owner[1],a_owner[2:0]};
+        assign credit_wait = {a_wait[2],b_wait[1],a_wait[1:0]};
+        // Count endpoint deliveries once. Combine cycle events across nodes.
+        wire [1:0] tx = {b_tx[1],a_tx[0]};
+        wire [1:0] done = {b_final[1],a_final[0]};
+        wire [1:0] sent0 = {b_tx[1],a_tx[0] && !a_tag[0]};
+        assign pmu_events = {1'b0,a_tx[0] && a_tag[0], &sent0,^sent0,
+                             a_events[9:4] | b_events[9:4], &done,^done, &tx,^tx};
+        wire _unused_network = &{1'b0,a_high,b_high,a_wait,b_wait,a_events,b_events,
+            a_pop,b_pop,a_final,b_final,b_tag,a_tag,a_owner,b_owner,a_low,b_low,
+            a_occ,b_occ,returns};
+    end
 endmodule

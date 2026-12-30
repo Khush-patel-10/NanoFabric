@@ -5,6 +5,9 @@ TOPLEVEL_LANG := verilog
 VERILOG_SOURCES := $(ROOT)/rtl/nf_crossbar.sv $(sort $(wildcard $(RTL)/*.sv))
 CUSTOM_COMPILE_DEPS := $(RTL)/nf_v2_config.svh
 COMPILE_ARGS += -I$(RTL) -GNUM_VCS=$(VCS) -GFIFO_DEPTH=$(DEPTH) -GCREDIT_DEPTH=$(CREDITS)
+ifneq ($(NETWORK),1)
+COMPILE_ARGS += -GNETWORK=1\'b0 -GNUM_EVENT_CNTS=2
+endif
 ifneq ($(ARB),)
 COMPILE_ARGS += -DNF_V2_EVAL -GWEIGHT_WIDTH=$(WW) -GENABLE_WRR=1\'b$(WRR) -GENABLE_QOS=1\'b$(QOS)
 export ARB WW WRR QOS

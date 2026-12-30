@@ -2,8 +2,8 @@ SIM ?= icarus
 TOPLEVEL_LANG ?= verilog
 TOPLEVEL := tb
 # MODULE is used by Cocotb 1.x; COCOTB_TEST_MODULES is used by Cocotb 2.x.
-MODULE := test_v2_pins
-COCOTB_TEST_MODULES := test_v2_pins
+MODULE := test_network
+COCOTB_TEST_MODULES := test_network
 
 ROOT := $(abspath ..)
 SRC_DIR := $(ROOT)/src

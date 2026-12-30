@@ -2,7 +2,7 @@ project:
   title: NanoFabric V2
   author: Khush
   discord: ''
-  description: 2x2 configurable NoC router with 2 VC(s) per input, credits and performance
+  description: Dual-router NoC with local VC1, bidirectional VC0 links and performance
     counters
   language: SystemVerilog
   clock_hz: 50000000

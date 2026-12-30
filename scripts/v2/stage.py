@@ -23,7 +23,8 @@ src.mkdir(parents=True,exist_ok=True)
 meta = yaml.safe_load((ROOT/'info.yaml').read_text())
 files = ['nf_crossbar.sv','nf_v2_fifo.sv','nf_v2_rr.sv','nf_v2_config.sv','nf_v2_pmu.sv','nf_v2_router.sv',TOP+'.sv']
 meta['project'].update(title='NanoFabric V2',top_module=TOP,source_files=files,clock_hz=50_000_000,
-    description=f'2x2 configurable NoC router with {v} VC(s) per input, credits and performance counters')
+    description=('Dual-router NoC with local VC1, bidirectional VC0 links and performance counters'
+                 if profile=='P6' else f'2x2 configurable NoC router with {v} VC(s) per input'))
 for lane in range(2):
     for pin in range(4):
         field = 'vc' if pin == 3 else f'flit[{pin}]'
@@ -49,6 +50,8 @@ for key,value in [('NUM_VCS',v),('FIFO_DEPTH',d),('CREDIT_DEPTH',c)]:
 for f in files:
     text = ((ROOT/'rtl' if f=='nf_crossbar.sv' else RTL)/f).read_text()
     text = text.replace('`include "nf_v2_config.svh"\n','').replace('`NF_V2_PARAMS',params)
+    if profile!='P6' and f==TOP+'.sv':
+        text = text.replace('NETWORK = 1','NETWORK = 0')
     (src/f).write_text(text)
 if profile=='P6':
     top = (src/(TOP+'.sv')).read_text().split(') (',1)[0]
@@ -57,7 +60,7 @@ if profile=='P6':
                     ENABLE_AGING=1,ENABLE_ADAPTIVE=1,ENABLE_CONFIG=1,ENABLE_PMU=1,ENABLE_ERROR=1,
                     ENABLE_RUNTIME_VC=1,ENABLE_QOS_MAP=1,ENABLE_DIAG=1,
                     ENABLE_WATCHDOG=1,ENABLE_DYNAMIC_CREDIT=1,WATCHDOG_WIDTH=3,
-                    CYCLE_CNT_WIDTH=8,EVENT_CNT_WIDTH=8,NUM_EVENT_CNTS=2)
+                    CYCLE_CNT_WIDTH=8,EVENT_CNT_WIDTH=8,NUM_EVENT_CNTS=1,NETWORK=1)
     assert {k:int(n) for k,n in re.findall(r'(\w+)\s*=\s*(\d+)',top)} == expected
 subprocess.run(['verilator','--lint-only','-Wall','--top-module',TOP,*files],cwd=src,check=True)
 subprocess.run(['yosys','-q','-p','read_verilog -sv '+' '.join(files)+

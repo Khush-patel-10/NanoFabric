@@ -1,4 +1,6 @@
-module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH = 3, NUM_VCS = 2, FIFO_DEPTH = 1, CREDIT_DEPTH = 2, WEIGHT_WIDTH = 2, AGE_WIDTH = 3, parameter bit ENABLE_WRR = 1, ENABLE_QOS = 1, ENABLE_AGING = 1, ENABLE_ADAPTIVE = 1) (
+module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH = 3, NUM_VCS = 2, FIFO_DEPTH = 1, CREDIT_DEPTH = 2, WEIGHT_WIDTH = 2, AGE_WIDTH = 3, parameter bit ENABLE_WRR = 1, ENABLE_QOS = 1, ENABLE_AGING = 1, ENABLE_ADAPTIVE = 1,
+    // Bit d marks output d as a single-slot inter-router link.
+    parameter logic [1:0] LINK = 0) (
     input logic clk, rst_n, pause,
     input logic [1:0] cfg_mode,
     input logic [1:0] cfg_high,
@@ -15,6 +17,7 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
     output logic [NUM_OUTPUTS-1:0] out_valid, out_vc,
     output logic [NUM_OUTPUTS*FLIT_WIDTH-1:0] out_data,
     output wire [13:0] pmu_events,
+    output wire [1:0] released, final_flit,
     output wire credit_fault, allocation_fault, quiescent,
     output wire [NUM_INPUTS*NUM_VCS-1:0] occupied,
     output wire [2*NUM_OUTPUTS*NUM_VCS-1:0] credit_low, credit_high, owner_mask
@@ -56,7 +59,9 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
         localparam int I = q/V, VC = q%V, PEER = (1-I)*V+VC;
         logic [LW-1:0] remaining;
         logic saved, ready, full;
-        wire offer = run && in_valid[I] && in_vc[I] == VW'(VC);
+        // A link only carries VC0. Its receiving input always exits locally.
+        localparam bit UNUSED = LINK[I] && VC != 0;
+        wire offer = !UNUSED && run && in_valid[I] && in_vc[I] == VW'(VC);
         nf_v2_fifo #(.WIDTH(W), .DEPTH(FIFO_DEPTH)) fifo (
             .clk, .rst_n, .data(in_data[I*W+:W]), .offer, .pop(pop[q]),
             .ready, .full, .valid(valid[q]), .head(head[q])
@@ -66,7 +71,9 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
         // Source-indexed ownership: valid below, saved output above.
         assign owner_mask[q] = active[q];
         assign owner_mask[N+q] = active[q] && saved;
-        assign dest[q] = active[q] ? saved : head[q][W-1];
+        assign dest[q] = LINK[I] ? DW'(1-I) :
+                         (VC != 0 && LINK != 0) ? DW'(I) :
+                         active[q] ? saved : head[q][W-1];
         // A nonzero peer context reserves its (destination, VC) even in a gap.
         wire reserved = active[PEER] && dest[PEER] == dest[q];
         assign credited[q] = dest[q] ? available[V+VC] : available[VC];
@@ -186,6 +193,7 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
     end
 
     for (genvar i=0; i<NUM_INPUTS; i++) begin : input_port
+        assign released[i] = pop[i*V];
         assign double_grant[i] = (|first[i*V+:V]) && (|second[i*V+:V]);
         assign in_accept[i] = |accepted[i*V+:V];
         assign completed[i] = |(pop[i*V+:V] & last[i*V+:V]);
@@ -203,11 +211,13 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
             assign select_src[d][i] = |hits[i*V+:V];
         end
         assign out_valid[d] = |hits;
+        assign final_flit[d] = |(hits & last);
         assign {out_vc[d],out_data[d*W+:W]} = sink[d];
         for (genvar v=0; v<V; v++) begin : bank
             localparam int K = d*V+v;
-            logic [CW-1:0] free_count;
-            assign outstanding[K] = free_count != capacity;
+            localparam int WIDTH = LINK[d] ? 1 : CW;
+            logic [WIDTH-1:0] free_count;
+            assign outstanding[K] = CW'(free_count) != (LINK[d] ? CW'(1) : capacity);
             // A competing header behind an existing reservation cannot
             // start this timer. A missing owner payload cannot start it either.
             assign credit_wait[K] = !available[K] &&
@@ -219,10 +229,10 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
             assign credit_high[2*K+:2] = 2'(4'(free_count) >> 2);
             assign debit[K] = hits[v] || hits[V+v];
             assign available[K] = |free_count;
-            assign reserve_credit[K] = CREDIT_DEPTH > 1 && free_count > CW'(1);
+            assign reserve_credit[K] = !LINK[d] && CREDIT_DEPTH > 1 && CW'(free_count) > CW'(1);
             always_ff @(posedge clk) begin
-                if (!rst_n) free_count <= CW'(CREDIT_DEPTH);
-                else if (load_capacity) free_count <= new_capacity;
+                if (!rst_n) free_count <= LINK[d] ? WIDTH'(1) : WIDTH'(CREDIT_DEPTH);
+                else if (!LINK[d] && load_capacity) free_count <= WIDTH'(new_capacity);
                 else if (debit[K] && !give) free_count <= free_count - 1'b1;
                 else if (give && !debit[K]) free_count <= free_count + 1'b1;
             end
