@@ -16,7 +16,7 @@ def run_phase(phase):
         measure('P6', TOP, label=phase, dest=dest,
                 overrides='-set NETWORK 1 -set ENABLE_WATCHDOG_SELECT 1 -set ENABLE_EXTENDED_PMU 1')
     else:
-        compare(BASE_J, BUILD/phase)
+        compare(BASE_J, BUILD/phase, first_fault=phase=='phase7l')
 
 
 if __name__ == '__main__':

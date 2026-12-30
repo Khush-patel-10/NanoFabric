@@ -54,6 +54,8 @@ async def watchdog_cases(n, enabled):
             await n.edge(0x85,1<<bit)
             await n.edge(0xa3-group)
             await n.edge(0xa4,1-group)
+            if n.capture:
+                await n.edge(0xa5, 0x88 + 4*group + bit)
             await n.edge(0x85)
             await n.edge(0xa0)
             await n.edge(0x88)
@@ -84,6 +86,8 @@ async def watchdog_cases(n, enabled):
     await n.tick()
     await n.edge(0x85,3)
     await n.tick()
+    if n.capture:
+        await n.edge(0xa5, 0x8c)  # timer 0 precedes timer 1
     await n.edge(0x99,1)  # two trips, one error-event edge
     await n.edge(0x86)
     await n.edge(0x85)

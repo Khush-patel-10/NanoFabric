@@ -21,6 +21,7 @@ class Network:
         self.vcs = int(os.getenv('B_VCS', '2'))
         self.external_sources = [(0,0),(0,1)] + [(1,v) for v in range(self.vcs)]
         self.reuse = os.getenv('REUSE','1')=='1' and self.depth==1
+        self.capture = os.getenv('FIRST_CASES','1')=='1'
         self.extended = os.getenv('EXTENDED_PMU','1')=='1'
         self.selectable = os.getenv('WATCH_SELECT','1')=='1'
         self.dut = dut
@@ -521,6 +522,46 @@ async def reuse_cases(n):
     n.dut._log.info('reuse=simultaneous in all four modes, conflicts and pauses checked')
 
 
+async def first_fault_cases(n):
+    await n.reset()
+    await n.edge(0xa5)
+    await n.edge(0xa7)  # unsupported
+    await n.edge(0xa5, 0x82)
+    await n.edge(0xa1)
+    await n.edge(0xa5, 0x82)
+    await n.edge(0x95)
+    await n.edge(0xa6)  # missing selector payload wins over clear
+    await n.edge(0xa5, 0x81)
+    await n.edge(0xa6)
+    await n.edge(0xa5)
+    await n.edge(0xa0, 2)
+    await n.edge(0xa1)
+    await n.tick((0,0))
+    await n.edge(0xb8)  # occupied FIFO
+    await n.edge(0xa5, 0x83)
+    await n.edge(0xa1)
+    await n.stream({})
+    await n.edge(0xb8)
+    n.dual = False
+    for x,y,code in (((1,0),(1,0),4), (None,(1,0),5)):
+        await n.edge(0xa6)
+        await n.tick(x,y)
+        await n.edge(0xa5, 0x80 | code)
+        await n.edge(0xa7)  # retain the first fault, set another sticky flag
+        await n.edge(0xa5, 0x80 | code)
+        await n.edge(0xa0, 12)
+        await n.edge(0xa1)
+    for returns,code in (({0,2},6), ({2},7)):
+        await n.reset()
+        await n.edge(0xa5)
+        await n.tick(returns=returns)
+        await n.edge(0xa5, 0x80 | code)
+        await n.edge(0xa0, 1)
+    await n.reset()
+    await n.edge(0xa5)
+    n.dut._log.info('first fault GPIO: clear, priority, persistence and reset passed')
+
+
 @cocotb.test()
 async def network(dut):
     dut.clk.value = 0
@@ -533,6 +574,8 @@ async def network(dut):
             await reuse_cases(n)
             await watchdog_cases(n,n.selectable)
             await pmu_cases(n)
+            if n.capture:
+                await first_fault_cases(n)
     # Exhaust external slots, fill both links with distinct header/payload
     # sequences, pause while full, then recover with outstanding packets.
     await n.reset()

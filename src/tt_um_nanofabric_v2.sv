@@ -1,7 +1,7 @@
 module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH = 3, NUM_VCS = 2, FIFO_DEPTH = 1, CREDIT_DEPTH = 2, WEIGHT_WIDTH = 2, AGE_WIDTH = 3, parameter bit ENABLE_WRR = 1, ENABLE_QOS = 1, ENABLE_AGING = 1, ENABLE_ADAPTIVE = 1,
     parameter bit ENABLE_CONFIG = 1, ENABLE_PMU = 1, ENABLE_ERROR = 1,
     parameter bit ENABLE_RUNTIME_VC = 1, ENABLE_QOS_MAP = 1, ENABLE_DIAG = 1,
-    parameter bit ENABLE_CREDIT_CHECK = 1,
+    parameter bit ENABLE_CREDIT_CHECK = 1, ENABLE_FIRST_FAULT = 1,
     parameter bit ENABLE_EXTENDED_PMU = 1,
     parameter bit ENABLE_WATCHDOG = 1, ENABLE_WATCHDOG_SELECT = 1, ENABLE_DYNAMIC_CREDIT = 1,
     parameter int WATCHDOG_WIDTH = 3,
@@ -93,7 +93,8 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
     localparam int CW = $clog2(CREDIT_DEPTH+1);
     localparam int LW = CREDIT_DEPTH > 1 ? $clog2(CREDIT_DEPTH) : 1;
     localparam int BANKS = NUM_OUTPUTS*NUM_VCS;
-    wire [BANKS-1:0] credit_wait, timeout;
+    wire [BANKS-1:0] credit_wait, timeout, trip;
+    wire [3:0] allocation_sources;
     localparam bit SELECTABLE = ENABLE_WATCHDOG_SELECT && ENABLE_WATCHDOG &&
                                 NETWORK && NUM_VCS == 2 && B_VCS == 2;
     wire group_write = SELECTABLE && pause && ui_in[7:1] == 7'h51; // A2/A3
@@ -144,7 +145,6 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
             setting <= reload;
         end
         assign threshold = setting;
-        wire [BANKS-1:0] trip;
         for (genvar k=0; k<BANKS; k++) begin : timer
             // Zero saturates and stores the sticky timeout until rearmed.
             logic [WATCHDOG_WIDTH-1:0] left;
@@ -160,6 +160,7 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
     end else begin : no_watchdog
         assign threshold = '0;
         assign timeout = '0;
+        assign trip = 0;
         assign timeout_event = 1'b0;
     end
     wire threshold_read = ENABLE_WATCHDOG && pause && ui_in == 8'h84;
@@ -231,11 +232,13 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
         assign data_out[4*i+:4] = {out_vc[i], out_data[3*i+:3]};
     end
     if (ENABLE_ERROR) begin : errors
+        wire read_first = ENABLE_FIRST_FAULT && pause && ui_in == 8'ha5;
+        wire clear_first = ENABLE_FIRST_FAULT && pause && ui_in == 8'ha6;
         wire bad_read = pause && ui_in[7:6] == 2'b10 &&
                         !((ENABLE_CONFIG && ui_in <= 8'h82) ||
                           (ENABLE_PMU && ui_in[5:4] == 1 &&
                            ui_in[3:0] <= (NUM_EVENT_CNTS == 2 ? 4'he : 4'hb)) ||
-                          ui_in[5:1] == 5'h10 || resource_ok || credit_command);
+                          ui_in[5:1] == 5'h10 || resource_ok || credit_command || read_first || clear_first);
         wire [4:0] faults = {allocation_fault, busy_reject || (|invalid_vc), unsupported || bad_read,
                              malformed || (armed && !payload), credit_fault};
         logic [5:0] sticky;
@@ -244,14 +247,42 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
             else sticky <= (clear_errors ? 6'b0 : sticky) | {inconsistent,faults};
         end
         assign error_event = inconsistent || (|faults);
-        assign error_data = rst_n && pause && ui_in == 8'ha0 ? {1'b0,sticky[5],|timeout,sticky[4:0]} : '0;
+        wire [7:0] first_data;
+        if (ENABLE_FIRST_FAULT) begin : capture
+            // Zero is empty. A new fault wins on A6. A1 only clears sticky status.
+            logic [4:0] first_code;
+            // Reuse each router's aggregate excess-credit alarm. Individual
+            // excess banks are not exported by the router interface.
+            // Only the winning group needs a priority index. Bit 3
+            // wins implicitly when none of the first three bits is set.
+            wire [2:0] selected = inconsistent ? mismatch[2:0] :
+                                  allocation_fault ? allocation_sources[2:0] : 3'(trip);
+            wire [1:0] index = {!(|selected[1:0]), !selected[0] && (selected[1] || !selected[2])};
+            // Busy rejects only occur on management edges, invalid VC on data.
+            wire [2:0] protocol = credit_fault ? {2'b11,!a_fault} :
+                                  (|invalid_vc) ? {2'b10,!invalid_vc[0]} :
+                                  {1'b0,busy_reject || (!faults[1] && faults[2]),busy_reject || faults[1]};
+            wire internal_fault = inconsistent || allocation_fault;
+            wire [4:0] cause = {internal_fault, !internal_fault && timeout_event,
+                                internal_fault ? {!inconsistent,index} :
+                                timeout_event ? {watch_group,index} : protocol};
+            always_ff @(posedge clk) begin
+                if (!rst_n) first_code <= 0;
+                else if (clear_first || !(|first_code)) first_code <= cause;
+            end
+            assign first_data = {8{rst_n && read_first}} & {|first_code,2'b0,first_code};
+        end else begin : no_capture
+            assign first_data = 0;
+        end
+        assign error_data = first_data | ({8{rst_n && pause && ui_in == 8'ha0}} &
+                                         {1'b0,sticky[5],|timeout,sticky[4:0]});
     end else begin : no_errors
         wire _unused_errors = &{1'b0,inconsistent,credit_fault,allocation_fault,invalid_vc,
                                 malformed,unsupported,payload,armed};
         assign error_data = '0;
         assign error_event = 1'b0;
     end
-    wire _unused_event = &{1'b0,error_event,events};
+    wire _unused_event = &{1'b0,error_event,events,allocation_sources,trip,ENABLE_FIRST_FAULT};
     wire [1:0] a_valid, a_vc, a_accept, a_tx, a_tag, a_final;
     wire [BANKS-1:0] a_pop;
     wire [5:0] a_input, a_output;
@@ -290,6 +321,7 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
         assign out_vc = a_tag;
         assign out_data = a_output;
         assign pmu_events = a_events;
+        assign allocation_sources = {3'b0,a_alloc};
         assign credit_fault = a_fault;
         assign allocation_fault = a_alloc;
         assign quiescent = a_idle;
@@ -364,8 +396,8 @@ module tt_um_nanofabric_v2 #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT
             end
         end
         assign credit_fault = a_fault || b_fault;
-        assign allocation_fault = a_alloc || b_alloc || (a_tx[1] != b_accept[0])
-                                || (b_tx[0] != a_accept[1]);
+        assign allocation_sources = {b_tx[0] != a_accept[1],a_tx[1] != b_accept[0],b_alloc,a_alloc};
+        assign allocation_fault = |allocation_sources;
         // Preserve B2 availability bits. B1[7:6] indicates two tokens free.
         assign occupied = {b_low[1],a_low[5],b_owner[0],b_occ[0],b_occ[B_VCS],a_occ[2:0]};
         assign credit_low = {|b_low[1:0],|a_low[5:4],b_low[2*B_VCS+:2],a_low[3:0]};

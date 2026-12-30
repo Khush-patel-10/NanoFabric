@@ -112,7 +112,7 @@ Events can overlap. All counts wrap modulo 2^width. Each overflow flag stays hig
 
 ## Phase 7A error reporting
 
-With UIO[3:0] zero, A0 reads the pre-edge sticky status on UO and A1 clears it. A2–A4 select and read watchdog groups in Phase 7H. A5–A7 are unsupported. Synchronous reset clears all bits. On a clear edge each newly detected fault remains set. Reads also terminate incomplete writes, so a new fault may appear on the next read.
+With UIO[3:0] zero, A0 reads the pre-edge sticky status on UO and A1 clears it. A2–A4 select and read watchdog groups in Phase 7H. A5/A6 access first-fault capture in Phase 7L. A7 remains unsupported. Synchronous reset clears all bits. On a clear edge each newly detected fault remains set. Reads also terminate incomplete writes, so a new fault may appear on the next read.
 
 | Bit | Condition |
 |---|---|
@@ -128,6 +128,23 @@ With UIO[3:0] zero, A0 reads the pre-edge sticky status on UO and A1 clears it. 
 ENABLE_CREDIT_CHECK with ENABLE_ERROR samples every implemented direction/VC on every non-reset edge, even when paused. Free tokens plus receiving FIFO entries must equal LINK_DEPTH. There is no in-flight register. Each send enqueues on the debit edge and each pop returns a token on its edge. Replacement changes neither total. At depth one, free and occupied must be complements. Disabled VC1 stays empty with full credits and is still checked. This passive diagnostic sets A0[6] and counts under PMU 7, with the usual A1 set-dominant clear. It cannot detect paired errors preserving the total, bad payloads or between-edge glitches.
 
 The PMU counts a faulty edge once even if several flags assert. A persistent condition counts on each observed edge. Repeated faults remain countable with sticky status already set. Enable and freeze apply, and PMU clear (94) wins over counting. A1 only clears status. Backpressure, ordinary ownership contention and empty credit pools are legal. Status never flushes packets or creates credits. Use coordinated reset for loss of synchronization. ENABLE_ERROR=0 removes status and makes event 7 zero.
+
+### Phase 7L first fault
+
+ENABLE_FIRST_FAULT with ENABLE_ERROR enables A5 read and A6 clear. Otherwise both are unsupported. A5 returns valid in bit 7, zeros in bits 6:5 and a five-bit source in bits 4:0. Zero means empty. The first qualifying edge locks the code until reset or A6. A new fault on A6 wins. A1, watchdog rearm and group changes leave the code intact. A6 preserves sticky flags and does not rearm watchdogs. A5 and A6 are management pauses and interrupt unfinished writes. They do not count as faults by themselves.
+
+| Priority (first wins) | A5 hex when valid | Source in ascending priority index |
+|---|---|---|
+| 1 | 90–93 | Inconsistent A→B VC0, A→B VC1, B→A VC0, B→A VC1 |
+| 2 | 94–97 | Allocation alarm A, allocation alarm B, A→B transfer/accept mismatch, B→A mismatch |
+| 3 | 88–8B, 8C–8F | New watchdog trip, group 0 or 1 respectively, plus timer index 0–3 from the watchdog table |
+| 4 | 86–87 | Excess return reported by A or B |
+| 5 | 84–85 | Disabled VC1 on lane 0 or 1 |
+| 6 | 83 | Busy resource change rejected |
+| 7 | 81 | Malformed transaction |
+| 8 | 82 | Unsupported command |
+
+Within a group the lowest index wins. Watchdog identity uses the group at the trip edge. A preexisting timeout does not retrigger when A6 clears the code. Router-level excess and allocation alarms do not expose a specific VC at this interface. A0 and PMU 7 still observe all qualifying faults independently of capture priority.
 
 ## Phase 7B runtime control
 

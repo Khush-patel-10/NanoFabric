@@ -10,7 +10,7 @@ BASE = 'eb547db75199913aa76139097686a345345369dd'
 work = BUILD/'phase7j'
 
 
-def compare(base=BASE, work=work):
+def compare(base=BASE, work=work, first_fault=False):
     subprocess.run(['python3', 'scripts/v2/stage.py', '--check'], check=True)
     files = yaml.safe_load((ROOT/'info.yaml').read_text())['project']['source_files']
     rename = re.compile(r'\b(' + '|'.join(f[:-3] for f in files) + r')\b')
@@ -28,20 +28,24 @@ def compare(base=BASE, work=work):
             # Only the build copy gets an observer. Compare even idle GPIO data.
             source = source.rsplit('endmodule',1)[0] + """
     wire [7:0] old_data, old_flags, old_oe;
+    // For new A5/A6 accesses give legacy RTL a side-effect-free A0 read.
+    // Cocotb checks the new UO values. Handshake comparison never stops.
+    wire new_read = FIRST_TEST && pause && (ui_in == 8'ha5 || ui_in == 8'ha6);
     base_tt_um_nanofabric_v2 baseline (
-        .clk, .rst_n, .ena, .ui_in, .uio_in,
+        .clk, .rst_n, .ena, .ui_in(new_read ? 8'ha0 : ui_in), .uio_in,
         .uo_out(old_data), .uio_out(old_flags), .uio_oe(old_oe)
     );
     always @(posedge clk)
-        if ({uo_out,uio_out,uio_oe} !== {old_data,old_flags,old_oe})
+        if ((!new_read && uo_out !== old_data) ||
+            {uio_out,uio_oe} !== {old_flags,old_oe})
             $fatal(1, "GPIO mismatch at %0t: %h vs %h", $time,
                    {uo_out,uio_out,uio_oe}, {old_data,old_flags,old_oe});
 endmodule
-"""
+""".replace("FIRST_TEST", "1'b1" if first_fault else "1'b0")
         (rtl/f).write_text(source)
     options = ['RUNTIME=1','PMU=P6','NF_ERROR=1','NF_RES=on','NF_CREDIT=on',
                'NETWORK=1','LINK_DEPTH=1','B_VCS=2','REUSE=1',
-               'WATCH_SELECT=1','EXTENDED_PMU=1','MODULE=test_network']
+               'WATCH_SELECT=1','EXTENDED_PMU=1',f'FIRST_CASES={int(first_fault)}','MODULE=test_network']
     if not sim('P6', work, rtl=rtl, options=options):
         raise RuntimeError(f'Check {work}/run.log')
     for line in (work/'run.log').read_text().splitlines():
