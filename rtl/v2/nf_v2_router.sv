@@ -62,6 +62,9 @@ module nf_v2_router #(`NF_V2_PARAMS,
     wire [N-1:0] last, credited, requesting;
     wire [NUM_INPUTS-1:0] completed, vc0_sent, vc1_sent;
     logic [N*AGE_WIDTH-1:0] ages;
+    // A paused commit clears state at the edge, but cannot grant traffic.
+    // Only a concurrent data-cycle restart needs a combinational bypass.
+    wire restart_now = cfg_restart && !pause;
     wire adaptive = ENABLE_ADAPTIVE && cfg_mode == 2'b11;
     wire qos = ENABLE_QOS && V == 2 && cfg_mode == 2'b10;
     // In a dual-link network a secondary grant also spends a VC turn.
@@ -102,7 +105,7 @@ module nf_v2_router #(`NF_V2_PARAMS,
         wire promoted;
         if (ENABLE_ADAPTIVE && ENABLE_AGING) begin : aging
             logic [AGE_WIDTH-1:0] age;
-            wire [AGE_WIDTH-1:0] prior = cfg_restart ? '0 : age;
+            wire [AGE_WIDTH-1:0] prior = restart_now ? '0 : age;
             assign ages[q*AGE_WIDTH+:AGE_WIDTH] = age;
             assign promoted = adaptive && prior >= cfg_threshold;
             // Count waiting data edges even during ownership and credit stalls.
@@ -130,7 +133,7 @@ module nf_v2_router #(`NF_V2_PARAMS,
         end
     end
 
-    wire _unused_age = &{1'b0, ages, cfg_threshold, cfg_high};
+    wire _unused_age = &{1'b0, ages, restart_now, cfg_threshold, cfg_high};
     nf_v2_rr #(.N(N)) primary_rr (.requests(eligible), .urgent, .congested, .spare, .cursor, .winner(first));
     wire first_dest = |(first & dest);
     for (genvar q=0; q<N; q++) begin : filter
@@ -138,8 +141,24 @@ module nf_v2_router #(`NF_V2_PARAMS,
                                && dest[q] != first_dest;
     end
     logic [QW-1:0] secondary_cursor;
-    nf_v2_rr #(.N(N)) secondary_rr (.requests(compatible), .urgent, .congested, .spare,
-                                   .cursor(secondary_cursor), .winner(second));
+    // A primary grant leaves at most one input with compatible VCs.
+    // A circular scan selects the odd VC first only if it starts there.
+    if (V == 2) begin : secondary_pair
+        for (genvar i=0; i<NUM_INPUTS; i++) begin : input_pair
+            localparam int Q = i*V;
+            wire [1:0] pair = compatible[Q+:V];
+            wire odd_first = secondary_cursor == QW'(Q+1);
+            // When both candidates qualify, the first nonempty rank wins.
+            wire odd_wins = (|urgent[Q+:V]) ? urgent[Q+1] && (!urgent[Q] || odd_first) :
+                            (|congested[Q+:V]) ? congested[Q+1] && (!congested[Q] || odd_first) :
+                            spare[Q] == spare[Q+1] ? odd_first : spare[Q+1];
+            assign second[Q]   = pair[0] && (!pair[1] || !odd_wins);
+            assign second[Q+1] = pair[1] && (!pair[0] || odd_wins);
+        end
+    end else begin : secondary_single
+        assign second = compatible;
+        wire _unused_cursor = &{1'b0,secondary_cursor};
+    end
     // The opposite endpoint is the only input that can transmit on
     // link D. The link input always goes local, so this single busy
     // check protects both the physical input and the link output.
@@ -169,7 +188,7 @@ module nf_v2_router #(`NF_V2_PARAMS,
     if (ENABLE_WRR) begin : weighted
         logic [WEIGHT_WIDTH-1:0] left, extra;
         wire wrr = cfg_mode == 2'b01;
-        wire resume_turn = !cfg_restart && (|left) && first[cursor];
+        wire resume_turn = !restart_now && (|left) && first[cursor];
         always_comb begin
             extra = '0;
             for (int q=0; q<N; q++)
@@ -196,7 +215,7 @@ module nf_v2_router #(`NF_V2_PARAMS,
         assign secondary_cursor = wrr ? {lane,preferred[lane]} : cursor;
         wire vc = second[1] || second[V+1];
         wire [WEIGHT_WIDTH-1:0] left = budget[lane];
-        wire resume_turn = !cfg_restart && (|left) && vc == preferred[lane];
+        wire resume_turn = !restart_now && (|left) && vc == preferred[lane];
         logic [WEIGHT_WIDTH-1:0] extra;
         always_comb begin
             extra = '0;

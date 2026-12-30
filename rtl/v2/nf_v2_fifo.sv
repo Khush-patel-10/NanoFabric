@@ -17,10 +17,17 @@ module nf_v2_fifo #(
     assign full = count == CW'(DEPTH);
     assign ready = rst_n && (!full || take);
 
-    always_ff @(posedge clk) begin
-        if (!rst_n) count <= '0;
-        else if (push && !take) count <= count + 1'b1;
-        else if (take && !push) count <= count - 1'b1;
+    if (DEPTH == 1) begin : slot
+        // Any offer leaves the slot full, including an offer held off
+        // behind an unconsumed head. Only an accepted push writes data.
+        always_ff @(posedge clk)
+            count <= rst_n && (offer || (count[0] && !pop));
+    end else begin : occupancy
+        always_ff @(posedge clk) begin
+            if (!rst_n) count <= '0;
+            else if (push && !take) count <= count + 1'b1;
+            else if (take && !push) count <= count - 1'b1;
+        end
     end
 
     if (DEPTH == 1) begin : single
