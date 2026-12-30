@@ -1,4 +1,5 @@
-"""Phase 7D pin-only network regression for the TT harness and Verilator."""
+"""Dual-router pin-only network regression for the TT harness and Verilator."""
+import os
 from collections import defaultdict, deque
 from random import Random
 
@@ -14,6 +15,7 @@ from v2_policy import PolicyModel
 
 class Network:
     def __init__(self, dut):
+        self.depth = int(os.getenv('LINK_DEPTH', '2'))
         self.dut = dut
         self.link = ConfigLink(dut)
         self.edge = self.link.edge
@@ -39,8 +41,10 @@ class Network:
     async def reset(self):
         self.a = PolicyModel(True, True, True)
         self.b = Model(1, 1, 2)
-        self.a.pool[2] = CreditModel(1)
-        self.b.pool[0] = CreditModel(1)
+        self.a.slots[1,0] = self.b.slots[0,0] = self.depth
+        self.a.pool[2] = CreditModel(self.depth)
+        self.b.pool[0] = CreditModel(self.depth)
+        self.replacements = [0,0]
         self.external = {0:self.a.pool[0], 1:self.a.pool[1], 2:self.b.pool[2]}
         self.dual = True
         self.sent = defaultdict(deque)
@@ -75,9 +79,11 @@ class Network:
                     else:
                         owner |= (1 + 16*(bank//2)) << j
         free = sum(len(p.free) << (2*k) for k,p in self.external.items())
-        free |= len(a.pool[2].free)<<6 | len(b.pool[0].free)<<7
+        for bit,pool in enumerate((a.pool[2], b.pool[0]),6):
+            free |= bool(pool.free) << bit
         idle = not (fifo or owner or any(p.in_flight for p in self.external.values()))
         await self.edge(0xb0, 8*idle + 4 + self.dual)
+        fifo |= (len(a.pool[2].free)==2)<<6 | (len(b.pool[0].free)==2)<<7
         await self.edge(0xb1, fifo)
         await self.edge(0xb2, free)
         await self.edge(0xb3, owner)
@@ -129,6 +135,9 @@ class Network:
             ret[0].add(2)
         if (1,0) in aw:
             ret[1].add(0)
+        # A receive-side replacement is a simultaneous upstream send and return.
+        self.replacements[0] += (0,0) in arrivals[1] and (0,0) in bw
+        self.replacements[1] += (1,0) in arrivals[0] and (1,0) in aw
         for i,(node,wins) in enumerate(((a,aw),(b,bw))):
             node.advance(arrivals[i], wins, ret[i], self.cycle, dict.fromkeys(node.pool,delay))
             for k,f in arrivals[i].items():
@@ -202,7 +211,7 @@ async def directed(n):
     await n.tick(returns={1})
     await n.diagnostics()
 
-    # Both directions in flight, both internal credits spent. Pause and reject
+    # Both directions in flight, one token spent each way. Pause and reject
     # changes, then leave empty reservations after forwarding only the headers.
     await n.tick((0,5),(0,1))
     await n.tick()
@@ -237,7 +246,8 @@ async def directed(n):
     await n.capacity(1)
     await n.tick((0,0))
     await n.tick(y=(0,0))
-    await n.tick(y=(0,0))
+    for _ in range(n.depth):
+        await n.tick(y=(0,0))
     await n.diagnostics()
     flags,_ = await n.tick(y=(0,0))
     assert flags == 0
@@ -268,6 +278,8 @@ async def directed(n):
     await n.tick(returns={0})
     await n.tick((0,4))
     await n.tick((0,4),returns={0})
+    if n.depth == 2:
+        await n.tick((0,4))
     await n.tick()
     await n.diagnostics()
     await n.tick()
@@ -290,23 +302,54 @@ async def network(dut):
     dut.ena.value = 1
     n = Network(dut)
     await directed(n)
-    for remote in (False,True):
+    # Exhaust external slots, fill both links with distinct header/payload
+    # sequences, pause while full, then recover with outstanding packets.
+    await n.reset()
+    await n.capacity(1)
+    await n.tick((0,0),(0,4))
+    await n.tick((0,7),(0,3))
+    for i in range(n.depth):
+        await n.tick((0,i),(0,7-i))
+        await n.diagnostics()
+    assert all(not pool.free for pool in (n.a.pool[2],n.b.pool[0]))
+    await n.edge(0xa9)
+    await n.edge(0x87,1)
+    await n.edge(0xa0,8)
+    await n.edge(0xa1)
+    await n.diagnostics()
+    await n.stream({(0,0):deque(range(n.depth,3)), (1,0):deque(7-i for i in range(n.depth,3))})
+
+    for remote, sources in ((False,(0,1)), (True,(0,)), (True,(1,)), (True,(0,1))):
         await n.reset()
         await n.edge(0x92)
-        times = await n.stream({(i,0):deque([4*(i^remote)]*128) for i in (0,1)})
-        interval = 1+remote
-        assert times == [list(range(interval,129*interval,interval))]*2
+        start = n.cycle
+        # 32 maximum-length packets per active source with changing payloads.
+        pending = {}
+        for i in sources:
+            pending[i,0] = deque()
+            for j in range(32):
+                pending[i,0].extend((4*(i^remote)+3, j%8, 7-j%8, i))
+        times = await n.stream(pending)
+        latency = 1 + remote
+        interval = 2 if remote and n.depth == 1 else 1
+        expected = [latency+j*interval for j in range(128)]
+        for i in sources:
+            assert times[i^remote] == expected
+        assert n.packets == 32*len(sources)
+        assert n.replacements == [127 if remote and n.depth==2 and i in sources else 0
+                                  for i in range(2)]
         await n.edge(0x93)
-        await n.edge(0x99,0)
-        await n.edge(0x90,4+2*remote)
+        await n.edge(0x99,n.flits%256)
+        await n.edge(0x90,4*(n.flits>=256)+2*(n.cycle-start>=256))
         await n.tick()
-        await n.edge(0x96,2 if remote else 130)
+        await n.edge(0x96,(n.cycle-start-1)%256)
         await n.edge(0x94)
         await n.edge(0x90)
         await n.edge(0x96)
         await n.edge(0x99)
-        dut._log.info('remote=%d latency=%d clocks, %.2f total flits/clock',remote,
-                      times[0][0],254/(times[0][-1]-times[0][0]))
+        observed = times[sources[0]^remote]
+        dut._log.info('depth=%d remote=%d sources=%s latency=%d clocks, %.2f total flits/clock',
+                      n.depth,remote,sources,observed[0],127*len(sources)/(observed[-1]-observed[0]))
     for seed in (11,29):
         await n.reset()
         rng = Random(seed)

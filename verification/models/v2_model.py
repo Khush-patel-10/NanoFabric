@@ -15,6 +15,7 @@ class Model:
     def __init__(self, vcs, depth, capacity):
         self.vcs, self.depth = vcs, depth
         self.ids = [(i, v) for i in range(2) for v in range(vcs)]
+        self.slots = dict.fromkeys(self.ids, depth)
         self.order = deque(self.ids)
         self.q = {k: deque() for k in self.ids}
         self.packet = {k: [] for k in self.ids}
@@ -61,4 +62,4 @@ class Model:
             self.q[k].append(Tag(2*(pkt[0]//4)+k[1], len(pkt)==1, last, data))
             if last:
                 pkt.clear()
-            assert len(self.q[k]) <= self.depth
+            assert len(self.q[k]) <= self.slots[k]

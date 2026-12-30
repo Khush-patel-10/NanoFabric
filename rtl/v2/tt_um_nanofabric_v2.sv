@@ -5,6 +5,7 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
     parameter bit ENABLE_WATCHDOG = 1, ENABLE_DYNAMIC_CREDIT = 1,
     parameter int WATCHDOG_WIDTH = 3,
     parameter int CYCLE_CNT_WIDTH = 8, EVENT_CNT_WIDTH = 8, NUM_EVENT_CNTS = 1,
+    parameter int LINK_DEPTH = 2,
     parameter bit NETWORK = 1
 ) (
 `ifdef NF_V2_EVAL
@@ -227,7 +228,7 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
     wire [2*BANKS-1:0] a_low, a_high, a_owner;
     wire [13:0] a_events;
     wire a_idle, a_fault, a_alloc;
-    nf_v2_router #(.LINK(NETWORK ? 2'b10 : 2'b00), .NUM_INPUTS(NUM_INPUTS), .NUM_OUTPUTS(NUM_OUTPUTS),
+    nf_v2_router #(.LINK_DEPTH(LINK_DEPTH), .LINK(NETWORK ? 2'b10 : 2'b00), .NUM_INPUTS(NUM_INPUTS), .NUM_OUTPUTS(NUM_OUTPUTS),
         .FLIT_WIDTH(FLIT_WIDTH), .NUM_VCS(NUM_VCS), .FIFO_DEPTH(FIFO_DEPTH),
         .CREDIT_DEPTH(CREDIT_DEPTH), .WEIGHT_WIDTH(WEIGHT_WIDTH),
         .ENABLE_WRR(ENABLE_WRR), .ENABLE_QOS(ENABLE_QOS),
@@ -288,7 +289,7 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         assign a_valid = {b_tx[0],in_valid[0]};
         assign a_vc = {1'b0,in_vc[0]};
         assign a_returns = {1'b0,b_pop[0],returns[1:0]};
-        nf_v2_router #(.LINK(2'b01), .NUM_VCS(1), .FIFO_DEPTH(1),
+        nf_v2_router #(.LINK_DEPTH(LINK_DEPTH), .LINK(2'b01), .NUM_VCS(1), .FIFO_DEPTH(1),
             .CREDIT_DEPTH(CREDIT_DEPTH), .ENABLE_WRR(0), .ENABLE_QOS(0),
             .ENABLE_AGING(0), .ENABLE_ADAPTIVE(0)) router_b (
             .clk, .rst_n, .pause, .cfg_mode(2'b0), .cfg_high(2'b0),
@@ -308,8 +309,9 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         assign credit_fault = a_fault || b_fault;
         assign allocation_fault = a_alloc || b_alloc || (a_tx[1] != b_accept[0])
                                 || (b_tx[0] != a_accept[1]);
-        assign occupied = {2'b0,b_owner[0],b_occ[0],b_occ[1],a_occ[2:0]};
-        assign credit_low = {b_low[0],a_low[4],b_low[3:2],a_low[3:0]};
+        // Preserve B2 availability bits. B1[7:6] indicates two tokens free.
+        assign occupied = {b_low[1],a_low[5],b_owner[0],b_occ[0],b_occ[1],a_occ[2:0]};
+        assign credit_low = {|b_low[1:0],|a_low[5:4],b_low[3:2],a_low[3:0]};
         assign credit_high = 0;
         assign owner_mask = {b_owner[3],a_owner[6:4],b_owner[1],a_owner[2:0]};
         assign credit_wait = {a_wait[2],b_wait[1],a_wait[1:0]};

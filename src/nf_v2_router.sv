@@ -1,5 +1,6 @@
 module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH = 3, NUM_VCS = 2, FIFO_DEPTH = 1, CREDIT_DEPTH = 2, WEIGHT_WIDTH = 2, AGE_WIDTH = 3, parameter bit ENABLE_WRR = 1, ENABLE_QOS = 1, ENABLE_AGING = 1, ENABLE_ADAPTIVE = 1,
-    // Bit d marks output d as a single-slot inter-router link.
+    // Both cores use the same LINK_DEPTH for receive slots and transmit tokens.
+    parameter int LINK_DEPTH = 1,
     parameter logic [1:0] LINK = 0) (
     input logic clk, rst_n, pause,
     input logic [1:0] cfg_mode,
@@ -24,11 +25,12 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
 );
     localparam int V = NUM_VCS, W = FLIT_WIDTH;
     localparam int N = NUM_INPUTS*V, B = NUM_OUTPUTS*V;
-    localparam int QW = $clog2(N), CW = $clog2(CREDIT_DEPTH+1);
+    localparam int QW = $clog2(N);
     localparam int DW = $clog2(NUM_OUTPUTS), LW = W-DW;
     localparam int VW = V > 1 ? $clog2(V) : 1;
     // Only one-bit destination and VC fields are supported on this link.
     if (NUM_INPUTS != 2 || NUM_OUTPUTS != 2 || W != 3 || (V != 1 && V != 2)
+        || (LINK_DEPTH != 1 && LINK_DEPTH != 2)
         || WEIGHT_WIDTH < 1 || WEIGHT_WIDTH > 4 || AGE_WIDTH < 1
         || !((FIFO_DEPTH >= 1 && FIFO_DEPTH <= 4) || FIFO_DEPTH == 8)
         || !((CREDIT_DEPTH >= 1 && CREDIT_DEPTH <= 4) || CREDIT_DEPTH == 8)) begin : bad
@@ -61,8 +63,9 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
         logic saved, ready, full;
         // A link only carries VC0. Its receiving input always exits locally.
         localparam bit UNUSED = LINK[I] && VC != 0;
+        localparam int SLOTS = LINK[I] && !UNUSED ? LINK_DEPTH : FIFO_DEPTH;
         wire offer = !UNUSED && run && in_valid[I] && in_vc[I] == VW'(VC);
-        nf_v2_fifo #(.WIDTH(W), .DEPTH(FIFO_DEPTH)) fifo (
+        nf_v2_fifo #(.WIDTH(W), .DEPTH(SLOTS)) fifo (
             .clk, .rst_n, .data(in_data[I*W+:W]), .offer, .pop(pop[q]),
             .ready, .full, .valid(valid[q]), .head(head[q])
         );
@@ -80,7 +83,7 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
         assign requesting[q] = valid[q] && !reserved;
         assign eligible[q] = run && requesting[q] && credited[q];
         assign last[q] = active[q] ? remaining == LW'(1) : head[q][LW-1:0] == 0;
-        assign congested[q] = adaptive && FIFO_DEPTH > 1 && full;
+        assign congested[q] = adaptive && SLOTS > 1 && full;
         assign spare[q] = adaptive && (dest[q] ? reserve_credit[V+VC] : reserve_credit[VC]);
         wire promoted;
         if (ENABLE_ADAPTIVE && ENABLE_AGING) begin : aging
@@ -215,9 +218,10 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
         assign {out_vc[d],out_data[d*W+:W]} = sink[d];
         for (genvar v=0; v<V; v++) begin : bank
             localparam int K = d*V+v;
-            localparam int WIDTH = LINK[d] ? 1 : CW;
+            localparam int LIMIT = LINK[d] ? LINK_DEPTH : CREDIT_DEPTH;
+            localparam int WIDTH = $clog2(LIMIT+1);
             logic [WIDTH-1:0] free_count;
-            assign outstanding[K] = CW'(free_count) != (LINK[d] ? CW'(1) : capacity);
+            assign outstanding[K] = free_count != (LINK[d] ? WIDTH'(LIMIT) : WIDTH'(capacity));
             // A competing header behind an existing reservation cannot
             // start this timer. A missing owner payload cannot start it either.
             assign credit_wait[K] = !available[K] &&
@@ -229,9 +233,9 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
             assign credit_high[2*K+:2] = 2'(4'(free_count) >> 2);
             assign debit[K] = hits[v] || hits[V+v];
             assign available[K] = |free_count;
-            assign reserve_credit[K] = !LINK[d] && CREDIT_DEPTH > 1 && CW'(free_count) > CW'(1);
+            assign reserve_credit[K] = LIMIT > 1 && free_count > WIDTH'(1);
             always_ff @(posedge clk) begin
-                if (!rst_n) free_count <= LINK[d] ? WIDTH'(1) : WIDTH'(CREDIT_DEPTH);
+                if (!rst_n) free_count <= WIDTH'(LIMIT);
                 else if (!LINK[d] && load_capacity) free_count <= WIDTH'(new_capacity);
                 else if (debit[K] && !give) free_count <= free_count - 1'b1;
                 else if (give && !debit[K]) free_count <= free_count + 1'b1;

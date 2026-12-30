@@ -1,6 +1,6 @@
 ## How it works
 
-NanoFabric V2 connects endpoint 0 to configurable Router A and endpoint 1 to round-robin Router B. Destination 0 exits at A and 1 at B. Each direction between routers has one credit. Use VC0 for all paths. Only endpoint 0 sending to itself can also use VC1. Unsupported VC1 offers stay unaccepted and set error bit 3. Each external receive bank starts with two credits. Router A supports round-robin, weighted round-robin, programmable priority and adaptive arbitration with aging.
+NanoFabric V2 connects endpoint 0 to configurable Router A and endpoint 1 to round-robin Router B. Destination 0 exits at A and 1 at B. Each direction has two credits backed by two receiving slots. Each external input VC holds one flit. Use VC0 for all paths. Only endpoint 0 sending to itself can also use VC1. Unsupported VC1 offers stay unaccepted and set error bit 3. Each external receive bank starts with two credits. Router A supports round-robin, weighted round-robin, programmable priority and adaptive arbitration with aging.
 
 | Pins | Signal |
 |---|---|

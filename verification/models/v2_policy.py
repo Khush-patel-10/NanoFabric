@@ -30,7 +30,7 @@ class PolicyModel(Model):
     def rank(self, k):
         if self.epoch-self.since[k] >= self.threshold:
             return 3
-        if self.depth>1 and len(self.q[k])==self.depth:
+        if self.slots[k]>1 and len(self.q[k])==self.slots[k]:
             return 2
         return int(len(self.pool[self.q[k][0].bank].free)>1)
 

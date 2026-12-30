@@ -11,27 +11,36 @@ module nf_v2_fifo #(
     localparam int PW = DEPTH > 1 ? $clog2(DEPTH) : 1;
     localparam int CW = $clog2(DEPTH + 1);
     logic [CW-1:0] count;
-    logic [PW-1:0] rd, wr;
-    logic [WIDTH-1:0] mem [0:DEPTH-1];
     wire take = pop && valid;
     wire push = offer && ready;
     assign valid = rst_n && |count;
     assign full = count == CW'(DEPTH);
     assign ready = rst_n && (!full || take);
-    assign head = mem[rd];
 
     always_ff @(posedge clk) begin
-        if (push) mem[wr] <= data;
         if (!rst_n) count <= '0;
         else if (push && !take) count <= count + 1'b1;
         else if (take && !push) count <= count - 1'b1;
     end
 
     if (DEPTH == 1) begin : single
-        assign rd = '0;
-        assign wr = '0;
-    end else begin : ring
+        always_ff @(posedge clk)
+            if (push) head <= data;
+    end else if (DEPTH == 2) begin : pair
+        // Keep the oldest flit at the output. On replacement at occupancy
+        // one the incoming flit becomes head. At two, advance the older tail.
+        logic [WIDTH-1:0] tail;
         always_ff @(posedge clk) begin
+            if (push) tail <= data;
+            if (take && full) head <= tail;
+            else if (push && (!valid || take)) head <= data;
+        end
+    end else begin : ring
+        logic [PW-1:0] rd, wr;
+        logic [WIDTH-1:0] mem [0:DEPTH-1];
+        assign head = mem[rd];
+        always_ff @(posedge clk) begin
+            if (push) mem[wr] <= data;
             if (!rst_n) begin
                 rd <= '0;
                 wr <= '0;
