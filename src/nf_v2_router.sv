@@ -23,7 +23,7 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
     output wire [NUM_INPUTS*NUM_VCS-1:0] released,
     output wire [1:0] final_flit,
     output wire credit_fault, allocation_fault, quiescent,
-    output wire [NUM_INPUTS*NUM_VCS-1:0] occupied,
+    output wire [NUM_INPUTS*NUM_VCS-1:0] occupied, slots_full,
     output wire [2*NUM_OUTPUTS*NUM_VCS-1:0] credit_low, credit_high, owner_mask
 );
     localparam int V = NUM_VCS, W = FLIT_WIDTH;
@@ -85,6 +85,7 @@ module nf_v2_router #(parameter int NUM_INPUTS = 2, NUM_OUTPUTS = 2, FLIT_WIDTH 
             .clk, .rst_n, .data(in_data[I*W+:W]), .offer, .pop(pop[q]),
             .ready, .full, .valid(valid[q]), .head(head[q])
         );
+        assign slots_full[q] = full;
         assign accepted[q] = offer && ready;
         assign active[q] = |remaining;
         // Source-indexed ownership: valid below, saved output above.

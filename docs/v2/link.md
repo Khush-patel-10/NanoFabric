@@ -122,7 +122,10 @@ With UIO[3:0] zero, A0 reads the pre-edge sticky status on UO and A1 clears it. 
 | 3 | VC1 offered or its credit strobed while disabled or absent, or a VC or capacity change rejected while busy. |
 | 4 | Two active peers reserve one bank or the two switch grants share a physical input or output |
 | 5 | Any watchdog timed out (see 85) |
-| 7:6 | Zero |
+| 6 | Internal credit conservation failure (7K) |
+| 7 | Zero |
+
+ENABLE_CREDIT_CHECK with ENABLE_ERROR samples every implemented direction/VC on every non-reset edge, even when paused. Free tokens plus receiving FIFO entries must equal LINK_DEPTH. There is no in-flight register. Each send enqueues on the debit edge and each pop returns a token on its edge. Replacement changes neither total. At depth one, free and occupied must be complements. Disabled VC1 stays empty with full credits and is still checked. This passive diagnostic sets A0[6] and counts under PMU 7, with the usual A1 set-dominant clear. It cannot detect paired errors preserving the total, bad payloads or between-edge glitches.
 
 The PMU counts a faulty edge once even if several flags assert. A persistent condition counts on each observed edge. Repeated faults remain countable with sticky status already set. Enable and freeze apply, and PMU clear (94) wins over counting. A1 only clears status. Backpressure, ordinary ownership contention and empty credit pools are legal. Status never flushes packets or creates credits. Use coordinated reset for loss of synchronization. ENABLE_ERROR=0 removes status and makes event 7 zero.
 

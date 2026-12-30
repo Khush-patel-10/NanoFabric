@@ -517,6 +517,7 @@ async def reuse_cases(n):
             await n.edge(0x85)
         await n.stream({})
         assert n.replacements == [3,3]
+        await n.edge(0xa0)  # No consistency error after repeated replacement.
     n.dut._log.info('reuse=simultaneous in all four modes, conflicts and pauses checked')
 
 

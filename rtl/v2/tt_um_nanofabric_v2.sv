@@ -2,6 +2,7 @@
 module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
     parameter bit ENABLE_CONFIG = 1, ENABLE_PMU = 1, ENABLE_ERROR = 1,
     parameter bit ENABLE_RUNTIME_VC = 1, ENABLE_QOS_MAP = 1, ENABLE_DIAG = 1,
+    parameter bit ENABLE_CREDIT_CHECK = 1,
     parameter bit ENABLE_EXTENDED_PMU = 1,
     parameter bit ENABLE_WATCHDOG = 1, ENABLE_WATCHDOG_SELECT = 1, ENABLE_DYNAMIC_CREDIT = 1,
     parameter int WATCHDOG_WIDTH = 3,
@@ -25,6 +26,9 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
     wire [13:0] pmu_events;
     wire [7:0] error_data, credit_data;
     wire timeout_event;
+    // Bit order, low first: A->B VC0/1, B->A VC0/1.
+    wire [3:0] mismatch;
+    wire inconsistent = rst_n && (|mismatch);
     wire credit_fault, allocation_fault, malformed, unsupported, armed, error_event;
     wire [1:0] invalid_vc;
     wire payload = pause && ui_in[7:6] == 2'b11;
@@ -235,15 +239,15 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
                           ui_in[5:1] == 5'h10 || resource_ok || credit_command);
         wire [4:0] faults = {allocation_fault, busy_reject || (|invalid_vc), unsupported || bad_read,
                              malformed || (armed && !payload), credit_fault};
-        logic [4:0] sticky;
+        logic [5:0] sticky;
         always_ff @(posedge clk) begin
             if (!rst_n) sticky <= '0;
-            else sticky <= (clear_errors ? 5'b0 : sticky) | faults;
+            else sticky <= (clear_errors ? 6'b0 : sticky) | {inconsistent,faults};
         end
-        assign error_event = |faults;
-        assign error_data = rst_n && pause && ui_in == 8'ha0 ? {2'b0,|timeout,sticky} : '0;
+        assign error_event = inconsistent || (|faults);
+        assign error_data = rst_n && pause && ui_in == 8'ha0 ? {1'b0,sticky[5],|timeout,sticky[4:0]} : '0;
     end else begin : no_errors
-        wire _unused_errors = &{1'b0,credit_fault,allocation_fault,invalid_vc,
+        wire _unused_errors = &{1'b0,inconsistent,credit_fault,allocation_fault,invalid_vc,
                                 malformed,unsupported,payload,armed};
         assign error_data = '0;
         assign error_event = 1'b0;
@@ -252,7 +256,7 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
     wire [1:0] a_valid, a_vc, a_accept, a_tx, a_tag, a_final;
     wire [BANKS-1:0] a_pop;
     wire [5:0] a_input, a_output;
-    wire [BANKS-1:0] a_returns, a_wait, a_occ;
+    wire [BANKS-1:0] a_returns, a_wait, a_occ, a_full;
     wire [2*BANKS-1:0] a_low, a_high, a_owner;
     wire [13:0] a_events;
     wire a_idle, a_fault, a_alloc, a_reused;
@@ -268,12 +272,13 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         .capacity, .new_capacity(CW'(requested)), .load_capacity, .credit_wait(a_wait),
         .out_vc(a_tag), .out_data(a_output), .pmu_events(a_events),
         .credit_fault(a_fault), .allocation_fault(a_alloc), .quiescent(a_idle),
-        .occupied(a_occ), .credit_low(a_low), .credit_high(a_high), .owner_mask(a_owner),
+        .occupied(a_occ), .slots_full(a_full), .credit_low(a_low), .credit_high(a_high), .owner_mask(a_owner),
         .reused(a_reused), .released(a_pop), .final_flit(a_final)
     );
 
     if (!NETWORK) begin : standalone
-        wire _unused_link = &{1'b0,a_pop,a_final,a_reused};
+        wire _unused_link = &{1'b0,a_pop,a_final,a_reused,a_full,ENABLE_CREDIT_CHECK};
+        assign mismatch = 0;
         assign link_events = 0;
         assign reject = 0;
         assign link_credits = 0;
@@ -299,7 +304,7 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
             initial $fatal(1, "Dual-router TT build requires P6");
         end
         wire [1:0] b_tx, b_tag, b_accept, b_final;
-        wire [2*B_VCS-1:0] b_pop, b_wait, b_occ;
+        wire [2*B_VCS-1:0] b_pop, b_wait, b_occ, b_full;
         wire [5:0] b_output;
         wire [4*B_VCS-1:0] b_low, b_high, b_owner;
         wire [13:0] b_events;
@@ -336,13 +341,29 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
             .capacity, .new_capacity(CW'(requested)), .load_capacity, .credit_wait(b_wait),
             .out_valid(b_tx), .out_vc(b_tag), .out_data(b_output), .pmu_events(b_events),
             .credit_fault(b_fault), .allocation_fault(b_alloc), .quiescent(b_idle),
-            .occupied(b_occ), .credit_low(b_low), .credit_high(b_high), .owner_mask(b_owner),
+            .occupied(b_occ), .slots_full(b_full), .credit_low(b_low), .credit_high(b_high), .owner_mask(b_owner),
             .reused(b_reused), .released(b_pop), .final_flit(b_final)
         );
         assign uio_out[7:4] = {b_tx[1],a_tx[0],b_accept[1],a_accept[0]};
         assign out_data = {b_output[5:3],a_output[2:0]};
         assign out_vc = {b_tag[1],a_tag[0]};
         assign quiescent = a_idle && b_idle;
+        // No flight register. A send and a pop update both sides at the
+        // same edge, including a simultaneous release and replacement.
+        for (genvar v=0; v<2; v++) begin : conservation
+            if (ENABLE_CREDIT_CHECK && ENABLE_ERROR && v < B_VCS) begin : check_bank
+                if (LINK_DEPTH == 1) begin : single
+                    assign mismatch[v]   = a_low[4+2*v] == b_occ[v];
+                    assign mismatch[2+v] = b_low[2*v] == a_occ[2+v];
+                end else begin : pair
+                    assign mismatch[v]   = a_low[4+2*v+:2] != {~b_occ[v], b_occ[v] && !b_full[v]};
+                    assign mismatch[2+v] = b_low[2*v+:2] != {~a_occ[2+v], a_occ[2+v] && !a_full[2+v]};
+                end
+            end else begin : absent
+                assign mismatch[v] = 0;
+                assign mismatch[2+v] = 0;
+            end
+        end
         assign credit_fault = a_fault || b_fault;
         assign allocation_fault = a_alloc || b_alloc || (a_tx[1] != b_accept[0])
                                 || (b_tx[0] != a_accept[1]);
@@ -398,7 +419,7 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         end else begin : legacy_events
             assign link_events = 0;
         end
-        wire _unused_network = &{1'b0,a_reused,b_reused,link_starved,a_high,b_high,a_wait,b_wait,a_events,b_events,
+        wire _unused_network = &{1'b0,a_full,b_full,a_reused,b_reused,link_starved,a_high,b_high,a_wait,b_wait,a_events,b_events,
             a_pop,b_pop,a_final,b_final,b_tag,a_tag,a_owner,b_owner,a_low,b_low,
             a_occ,b_occ,returns};
     end

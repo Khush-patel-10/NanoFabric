@@ -10,7 +10,7 @@ BASE = 'eb547db75199913aa76139097686a345345369dd'
 work = BUILD/'phase7j'
 
 
-def compare():
+def compare(base=BASE, work=work):
     subprocess.run(['python3', 'scripts/v2/stage.py', '--check'], check=True)
     files = yaml.safe_load((ROOT/'info.yaml').read_text())['project']['source_files']
     rename = re.compile(r'\b(' + '|'.join(f[:-3] for f in files) + r')\b')
@@ -18,7 +18,7 @@ def compare():
     rtl.mkdir(exist_ok=True, parents=True)
     shutil.copyfile(RTL/'nf_v2_config.svh', rtl/'nf_v2_config.svh')
     for f in files:
-        old = subprocess.check_output(['git','show',f'{BASE}:src/{f}'], text=True)
+        old = subprocess.check_output(['git','show',f'{base}:src/{f}'], text=True)
         (rtl/('base_'+f)).write_text(rename.sub(r'base_\1', old))
         if f == 'nf_crossbar.sv':  # run.sim already includes the current crossbar
             assert (ROOT/'rtl'/f).read_bytes() == (ROOT/'src'/f).read_bytes()
