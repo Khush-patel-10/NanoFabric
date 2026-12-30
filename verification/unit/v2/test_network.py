@@ -11,6 +11,7 @@ from credit_model import CreditModel
 from link import encode
 from v2_model import Model
 from v2_policy import PolicyModel
+from watch_cases import watchdog_cases
 
 
 class Network:
@@ -19,6 +20,7 @@ class Network:
         self.vcs = int(os.getenv('B_VCS', '2'))
         self.external_sources = [(0,0),(0,1)] + [(1,v) for v in range(self.vcs)]
         self.reuse = os.getenv('REUSE','1')=='1' and self.depth==1
+        self.selectable = os.getenv('WATCH_SELECT','1')=='1'
         self.dut = dut
         self.link = ConfigLink(dut)
         self.edge = self.link.edge
@@ -465,7 +467,12 @@ async def reuse_cases(n):
         await n.diagnostics()
         a,b,extra = n.plan()
         assert a[2]==[(0,1)] and b[2]==[(0,0)] and not any(extra)
+        if n.selectable:
+            await n.edge(0x89)  # released slot lost to ordinary grant
         flags,_ = await n.tick((0,4))
+        if n.selectable:
+            await n.edge(0x85)
+            await n.edge(0x88)
         assert not flags & 16  # previously buffered VC0 still holds its slot
         await n.diagnostics()
         await n.stream({(0,0):deque([4])})
@@ -502,6 +509,7 @@ async def network(dut):
         await dual_cases(n)
         if n.reuse:
             await reuse_cases(n)
+            await watchdog_cases(n,n.selectable)
     # Exhaust external slots, fill both links with distinct header/payload
     # sequences, pause while full, then recover with outstanding packets.
     await n.reset()

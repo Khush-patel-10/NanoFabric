@@ -2,7 +2,7 @@
 module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
     parameter bit ENABLE_CONFIG = 1, ENABLE_PMU = 1, ENABLE_ERROR = 1,
     parameter bit ENABLE_RUNTIME_VC = 1, ENABLE_QOS_MAP = 1, ENABLE_DIAG = 1,
-    parameter bit ENABLE_WATCHDOG = 1, ENABLE_DYNAMIC_CREDIT = 1,
+    parameter bit ENABLE_WATCHDOG = 1, ENABLE_WATCHDOG_SELECT = 1, ENABLE_DYNAMIC_CREDIT = 1,
     parameter int WATCHDOG_WIDTH = 3,
     parameter int CYCLE_CNT_WIDTH = 8, EVENT_CNT_WIDTH = 8, NUM_EVENT_CNTS = 1,
     parameter int LINK_DEPTH = 1, B_VCS = 2,
@@ -86,6 +86,19 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
     localparam int LW = CREDIT_DEPTH > 1 ? $clog2(CREDIT_DEPTH) : 1;
     localparam int BANKS = NUM_OUTPUTS*NUM_VCS;
     wire [BANKS-1:0] credit_wait, timeout;
+    localparam bit SELECTABLE = ENABLE_WATCHDOG_SELECT && ENABLE_WATCHDOG &&
+                                NETWORK && NUM_VCS == 2 && B_VCS == 2;
+    wire group_write = SELECTABLE && pause && ui_in[7:1] == 7'h51; // A2/A3
+    wire group_read = SELECTABLE && pause && ui_in == 8'ha4;
+    logic watch_group;
+    if (SELECTABLE) begin : programmable_monitor
+        always_ff @(posedge clk) begin
+            if (!rst_n) watch_group <= 1'b0;
+            else if (group_write) watch_group <= ui_in[0];
+        end
+    end else begin : fixed_monitor
+        assign watch_group = 1'b0;
+    end
     wire [CW-1:0] capacity;
     wire [3:0] requested = {1'b0,ui_in[2:0]} + 1'b1;
     wire capacity_write = ENABLE_DYNAMIC_CREDIT && pause && ui_in[7:3] == 5'h15 &&
@@ -114,7 +127,9 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
             initial $fatal(1, "Watchdog threshold must fit the three-bit command");
         end
         logic [WATCHDOG_WIDTH-1:0] setting;
-        wire rearm = !rst_n || watch_write || watch_clear || clear_errors;
+        // All four assignments change together. An idempotent write is a pause.
+        wire rearm = !rst_n || watch_write || watch_clear || clear_errors ||
+                     (group_write && watch_group != ui_in[0]);
         wire [WATCHDOG_WIDTH-1:0] reload = !rst_n ? '0 :
             watch_write ? ui_in[WATCHDOG_WIDTH-1:0] : setting;
         always_ff @(posedge clk) begin
@@ -142,9 +157,10 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
     wire threshold_read = ENABLE_WATCHDOG && pause && ui_in == 8'h84;
     wire timeout_read = ENABLE_WATCHDOG && pause && ui_in == 8'h85;
     wire capacity_read = ENABLE_DYNAMIC_CREDIT && pause && ui_in == 8'h87;
-    wire credit_command = watch_write || watch_clear || threshold_read ||
+    wire credit_command = group_write || group_read || watch_write || watch_clear || threshold_read ||
                           timeout_read || capacity_write || capacity_read;
-    assign credit_data = {8{rst_n}} & (({8{threshold_read}} & 8'(threshold)) |
+    assign credit_data = {8{rst_n}} & (8'(group_read && watch_group) |
+                                      ({8{threshold_read}} & 8'(threshold)) |
                                       ({8{timeout_read}} & 8'(timeout)) |
                                       ({8{capacity_read}} & 8'(capacity)));
     if (VC_CTRL) begin : vc_control
@@ -329,7 +345,17 @@ module tt_um_nanofabric_v2 #(`NF_V2_PARAMS,
         assign credit_low = {|b_low[1:0],|a_low[5:4],b_low[2*B_VCS+:2],a_low[3:0]};
         assign credit_high = 0;
         assign owner_mask = {b_owner[3*B_VCS],a_owner[6:4],b_owner[B_VCS],a_owner[2:0]};
-        assign credit_wait = {a_wait[2],b_wait[B_VCS],a_wait[1:0]};
+        if (SELECTABLE) begin : bank_groups
+            // If a slot is guaranteed, loss to another ordinary grant is
+            // contention. External returns still take effect next cycle.
+            localparam bit REUSE = ENABLE_CREDIT_REUSE && LINK_DEPTH == 1;
+            wire [1:0] ab = a_wait[3:2] & ~({2{REUSE}} & b_pop[1:0]);
+            wire [1:0] ba = b_wait[1:0] & ~({2{REUSE}} & a_pop[3:2]);
+            assign credit_wait = watch_group ? {ab[1],b_wait[3],ba} :
+                                               {ab[0],b_wait[2],a_wait[1:0]};
+        end else begin : fixed_banks
+            assign credit_wait = {a_wait[2],b_wait[B_VCS],a_wait[1:0]};
+        end
         if (B_VCS == 2) begin : vc1_diag
             assign link_credits = {b_occ[1],a_occ[3],b_low[7:6],b_low[3:2],a_low[7:6]};
             assign link_context = {3'b0,b_owner[7],b_owner[3],b_owner[1],a_owner[3],b_occ[3]};

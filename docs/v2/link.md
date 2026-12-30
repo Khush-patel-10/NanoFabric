@@ -2,7 +2,7 @@
 
 This specification supersedes the initial depths and management behavior in the Phase 1 proposal. The harness keeps the V1 directions, synchronous active-low reset, rising-edge clock and dedicated enable. Select the project and keep ena high. No extra pins. UIO OE = F0, unused lower UIO drivers zero. Drive before the rising edge and sample settled outputs **at** that edge. Values in tables are hexadecimal.
 
-## Phase 7G network overrides
+## Phase 7H network overrides
 
 The pin encoding below applies to both builds. These changes take precedence over the standalone register tables.
 
@@ -12,12 +12,23 @@ The pin encoding below applies to both builds. These changes take precedence ove
 * Each input VC at an endpoint has one slot. Each internal VC has LINK_DEPTH receive entries and exactly that many independent tokens per direction. Only a receiver pop on that VC returns a token. With ENABLE_CREDIT_REUSE=1 and LINK_DEPTH=1 the sender can immediately refill that slot. External credits remain usable starting on the next data edge. Management pauses both routers. Consecutive management reads form a coherent group.
 * B1 bits 0–4 report nonempty A0 VC0, A0 VC1, A1 VC0, B1 VC0 and B0 VC0 queues. B3 retains owner valid and destination nibbles for the first four. B1 bit 5 reports the fifth owner (destination 1). B2 has two-bit external counts at bits 0, 2, 4 for endpoint 0 VC0, endpoint 0 VC1, endpoint 1 VC0. Add bits 6 and 7 of B1 to the corresponding B2 bits to get VC0 free credits A→B and B→A respectively.
 * With B_VCS=2, B4 bits 1:0, 3:2 and 5:4 report VC1 free credits A→B, B→A and endpoint 1. Bits 6 and 7 report nonempty A1 and B0 VC1 queues. B5 bit 0 reports nonempty B1 VC1. Bits 1–3 report active VC1 owners A1, B0 and B1 respectively. Their destinations are 0, 1 and bit 4. Internal occupancy equals LINK_DEPTH minus free credits. B4/B5 are unavailable in the single-VC B build.
-* 85 bits 0–3 retain independent watchdogs for external 0 VC0, external 0 VC1, external 1 VC0 and A→B VC0. External 1 VC1, both B→A banks and A→B VC1 have no dedicated timers. PMU starvation includes every bank without identifying the affected link.
+* Four timers monitor one group at a time. Read A4 and 85 on consecutive management edges to identify each stalled bank. PMU starvation still covers all banks without identifying the affected link.
 * 90 bits 0–2 are enable, cycle overflow and event overflow. 91 and the payload after 95 use bits 2–0 only. 92–94, 96–98 and 99–9B retain their meanings. 9C–9E read zero and set unsupported. Selectors 0, 1, 5 and 6 count endpoint deliveries only. Cycle events 2–4 count once if either router qualifies. Event 7 combines faults and new timeouts. Use separate runs to measure different events.
 * Dual-link RR alternates physical input priority after primary service. Each input favors the opposite VC after any successful transfer, including partner grants. The other input can also transfer to the other output if compatible. A retains WRR, programmable QoS and adaptive modes. A weight fields index A0 VC0, A0 VC1, A1 VC0, A1 VC1. B uses RR. Progress requires resumed data edges, eventual credit returns, completed packets and fair service at A. Strict priority can starve lower classes.
 * Both schedulers first grant from registered credits. Link-input pops from these grants are final. A sender can replace a just-released head of the same VC only if it has no free token, its packet is eligible apart from credit and its endpoint input has no ordinary grant. Only that input can use the link output. A receiver pops at most one VC, so there is no competing refill. No replacement can generate another release.
 * Refill spends the returned token and leaves the free count at zero. It advances packet state, RR VC preference and FIFO state, clears the serviced age and prevents a false timeout or PMU starvation count for that serviced request. Ordinary grants alone advance primary arbitration and weighted budgets. A refill cannot displace a competing ordinary grant. WRR shares apply to ordinary eligible service. Strict priority can still starve lower classes.
 * Both fixed and alternating VCs can sustain one remote flit per clock per direction with two external credits, next-edge returns, an uninterrupted stream and no conflicting grant. A busy sender input or stalled receiver prevents reuse. With reuse disabled, a depth-one link requires alternating VCs for peak throughput. Minimum latencies are one local and two remote clocks.
+
+### Watchdog selection
+
+| Command | Group | 85 bit 0 | Bit 1 | Bit 2 | Bit 3 |
+|---|---:|---|---|---|---|
+| A2 (reset mapping) | 0 | A external VC0 | A external VC1 | B external VC0 | A→B VC0 |
+| A3 | 1 | B→A VC0 | B→A VC1 | B external VC1 | A→B VC1 |
+
+A4 bit 0 reads the active group. No duplicate assignments are encodable. Writing the current group preserves sticky bits and elapsed time. A group change immediately clears all four flags and reloads all four countdowns at the existing threshold. Read old events before switching. A0 bit 5 summarizes the current sticky mask. 86 rearms timers only. A1 also clears protocol faults. Selection and clearing preserve PMU counts. Selector 7 records one event per edge with any new timeout or fault.
+
+Timers count consecutive data edges with a pending, ownership-eligible head and no usable credit. An external return still counts at zero registered credits. An irrevocable internal release with reuse enabled does not count, even if ordinary arbitration consumes the source input. Disabled VC1 has no pending requests and cannot produce a new timeout. A prior sticky timeout survives a VC mode change until cleared or reassigned. Monitoring is passive. Commands A2–A4 are unsupported with ENABLE_WATCHDOG_SELECT=0, a single-VC B, a standalone build or disabled watchdogs.
 
 ## Shared GPIO and standalone reference
 
@@ -81,7 +92,7 @@ Events can overlap. All counts wrap modulo 2^width. Each overflow flag stays hig
 
 ## Phase 7A error reporting
 
-With UIO[3:0] zero, A0 reads the pre-edge sticky status on UO and A1 clears it. A2–A7 are unsupported. Synchronous reset clears all bits. On a clear edge each newly detected fault remains set. Reads also terminate incomplete writes, so a new fault may appear on the next read.
+With UIO[3:0] zero, A0 reads the pre-edge sticky status on UO and A1 clears it. A2–A4 select and read watchdog groups in Phase 7H. A5–A7 are unsupported. Synchronous reset clears all bits. On a clear edge each newly detected fault remains set. Reads also terminate incomplete writes, so a new fault may appear on the next read.
 
 | Bit | Condition |
 |---|---|
@@ -121,7 +132,7 @@ Use UIO[3:0] = 0 as for all management commands. Read the settled value at the r
 | UI hex | P6 operation |
 |---|---|
 | 84 | Read watchdog threshold. Zero means disabled. |
-| 85 | Read sticky timeout mask, bit 2 × output + VC. |
+| 85 | Read sticky timeout mask by timer. See network group mapping above. |
 | 86 | Clear only watchdog timeouts and restart timing at the current setting. |
 | 87 | Read effective capacity per bank. |
 | 88 | Disable and clear watchdogs (reset default). |

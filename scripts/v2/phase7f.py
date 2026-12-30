@@ -13,7 +13,7 @@ if args.synth:
     dest = REPORT/'phase7f'
     dest.mkdir(exist_ok=True, parents=True)
     measure('P6', TOP, label='dual_'+args.profile,
-            overrides=f'-set NETWORK 1 -set ENABLE_CREDIT_REUSE 0 -set B_VCS {vcs} -set LINK_DEPTH {depth}', dest=dest)
+            overrides=f'-set NETWORK 1 -set ENABLE_WATCHDOG_SELECT 0 -set ENABLE_CREDIT_REUSE 0 -set B_VCS {vcs} -set LINK_DEPTH {depth}', dest=dest)
 else:
     work = BUILD/'phase7f'/args.profile
     options = ['RUNTIME=1','PMU=P6','NF_ERROR=1','NF_RES=on','NF_CREDIT=on',

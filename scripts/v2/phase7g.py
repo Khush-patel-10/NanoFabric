@@ -49,7 +49,7 @@ elif args.synth:
     from map import measure
     dest = REPORT/'phase7g'
     dest.mkdir(exist_ok=True, parents=True)
-    measure('P6', TOP, label='reuse', overrides='-set NETWORK 1 -set ENABLE_CREDIT_REUSE 1', dest=dest)
+    measure('P6', TOP, label='reuse', overrides='-set NETWORK 1 -set ENABLE_WATCHDOG_SELECT 0 -set ENABLE_CREDIT_REUSE 1', dest=dest)
     check_map()
 else:
     work = BUILD/'phase7g'/('baseline' if args.baseline else 'reuse')
